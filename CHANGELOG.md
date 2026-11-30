@@ -1,0 +1,14 @@
+# Changelog
+
+## Unreleased
+
+- Delete checks that the slot still holds the exact confirmed item (by item GUID) before and after pickup. Rare and better items are left to Blizzard's typed confirmation.
+- Combat: the pad hands every button back to the game for the whole fight. A can no longer fire a stale "use" for the previously focused slot, or after the bags were closed mid-fight. After combat, A follows the current focus.
+- Fixed: a D-pad press before combat could swallow all gamepad buttons during combat while the bags were open.
+
+## 0.1.0
+
+- EllesmereUI bags replace Blizzard's bags under the Gamepad interface style.
+- The gamepad bag button opens and closes them.
+- D-pad moves over item slots, the sidebar and the header buttons.
+- A uses, equips or sells the item, or presses the focused button. X picks an item up and puts it down. Y opens the item menu (pin/unpin, delete with confirmation). B closes the menu or the bags.

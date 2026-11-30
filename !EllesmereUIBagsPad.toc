@@ -1,0 +1,11 @@
+## Interface: 120000, 120001, 120005, 120007, 120100, 120105, 16001
+## Title: Bags Pad for EllesmereUI
+## Notes: Use EllesmereUI's bags with the D-pad under the Gamepad interface style (Steam Deck, controllers).
+## Author: Serhii Voskresenskyi
+## Version: @project-version@
+## X-License: MIT
+## Dependencies: EllesmereUI
+
+# The "!" folder name loads this right after EllesmereUI and before
+# EllesmereUIBags, which must see the PadGamepadUI wrapper at login.
+BagsPad.lua

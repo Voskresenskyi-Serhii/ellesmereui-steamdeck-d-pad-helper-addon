@@ -1,0 +1,4 @@
+{
+  "diagnostics.disable": ["undefined-global", "lowercase-global", "redundant-parameter"],
+  "workspace.ignoreDir": ["tests"]
+}

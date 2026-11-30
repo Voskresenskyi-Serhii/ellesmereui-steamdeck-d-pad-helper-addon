@@ -1,0 +1,14 @@
+package-as: "!EllesmereUIBagsPad"
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+required-dependencies:
+  - ellesmereui
+
+ignore:
+  - README.md
+  - TODO.md
+  - tests
+  - media
