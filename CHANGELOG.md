@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Merchant and mailbox: the game's own pad navigation drives the window again (buy stacks, pages, tabs, letters, attachments). R2 takes the pad to the bags, where A sells or attaches the item; L2 hands it back. B always closes the window the game's way. Nothing of the window's own code runs from the addon any more, so closing it no longer shows "blocked" for SetPreferredGamepadInteractTarget().
 - A no longer keeps the last slot's "use" once the bag focus is gone.
