@@ -4,6 +4,7 @@
 -- 2) While Ellesmere's bag window is open the pad drives it:
 --    D-pad = move over item slots, sidebar and header buttons (and the merchant window)
 --    L2/R2 at a merchant = jump to its goods / to the bags
+--    L2/R2 at a mailbox = hand the pad to the game's mail navigation / back to the bags
 --    A = use/equip/sell item, or press the focused button
 --    X = pick up / put down item     Y = item menu     B = close menu / bags
 local EUI = EllesmereUI
@@ -85,7 +86,11 @@ local function Focus(btn)
         elseif cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
     end
     cur = btn
-    if not btn then hl:Hide(); return end
+    if not btn then
+        hl:Hide()
+        if not InCombatLockdown() then useBtn:SetAttribute("macrotext", "") end -- no stale /use
+        return
+    end
     hl:ClearAllPoints()
     hl:SetPoint("TOPLEFT", btn, -2, 2)
     hl:SetPoint("BOTTOMRIGHT", btn, 2, -2)
@@ -253,12 +258,35 @@ local function JumpTo(pred)
 end
 local TRIGGER = { PADLTRIGGER = JumpTo(IsMerchantItem), PADRTRIGGER = JumpTo(IsItem) }
 
+-- Mail: the game's own pad nav drives the mailbox (opening a letter shows a panel,
+-- which from addon code trips the gamepad block). The pad only lends it the
+-- buttons: L2 = mailbox (game), R2 = our bags.
+local function MailOpen() return MailFrame and MailFrame:IsVisible() end
+local owner = CreateFrame("Frame")
+local mailNative = false
+-- The mail nav takes A through a binding, which our A override would shadow.
+local function SetMailNative(on)
+    mailNative = on
+    if on then
+        Focus(nil)
+        ClearOverrideBindings(owner)
+    else
+        SetOverrideBindingClick(owner, true, "PAD1", "EUIBagsPadUse")
+    end
+end
+
 local function Handler(button)
     if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
     if menu:IsShown() then return MENU[button] end
-    -- Merchant open: its own pad nav eats a propagated A (buys its selection),
-    -- so sell here. UseContainerItem at a merchant = sell, allowed out of combat.
-    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and MerchantFrame and MerchantFrame:IsVisible() then
+    if mailNative and not MailOpen() then SetMailNative(false) end
+    if MailOpen() and button == "PADLTRIGGER" then return function() SetMailNative(true) end end
+    if MailOpen() and button == "PADRTRIGGER" then
+        return function() SetMailNative(false); Focus(FirstItem(Targets())) end
+    end
+    if mailNative then return nil end
+    -- Merchant/mail open: its own pad nav eats a propagated A (buys its selection),
+    -- so act here. UseContainerItem = sell at a merchant, attach on the Send Mail tab.
+    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and (MailOpen() or MerchantFrame and MerchantFrame:IsVisible()) then
         return function() C_Container.UseContainerItem(cur:GetBagID(), cur:GetID()) end
     end
     if TRIGGER[button] and MerchantFrame and MerchantFrame:IsVisible() then return TRIGGER[button] end
@@ -276,7 +304,6 @@ local function Handler(button)
     return PAD[button]
 end
 
-local owner = CreateFrame("Frame")
 local pad -- gamepad-enabled frame shown with the bags
 
 -- Combat: propagation, attributes and bindings are all locked, so the pad can't
@@ -297,6 +324,7 @@ local function OnShow()
     PadEnable(true)
     C_Timer.After(0.1, function()
         if InCombatLockdown() or not EUI_Bags:IsVisible() then return end
+        if MailOpen() then return SetMailNative(true) end -- mailbox first, like the game's own UI
         Focus(cur and cur:IsVisible() and cur or FirstItem(Targets())) -- also re-arms A for that slot
     end)
 end

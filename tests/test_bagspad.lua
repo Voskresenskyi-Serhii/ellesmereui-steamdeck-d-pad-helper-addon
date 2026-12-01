@@ -269,3 +269,22 @@ Test("merchant open: D-pad reaches its goods, A buys", function()
     assert(paged, "next page not reached")
     MerchantFrame:Hide()
 end)
+
+Test("mailbox: game nav first, R2 to bags (A attaches), L2 back", function()
+    MailFrame = CreateFrame("Frame", "MailFrame")
+    EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the mailbox
+    pad.propagate = nil
+    Press("PADDDOWN")                  -- mailbox owns the pad: passes through
+    assert(pad.propagate == true, "D-pad not passed to the mailbox")
+    assert(bindings.PAD1 == nil, "our A binding shadows the mailbox's A")
+    Press("PADRTRIGGER")               -- into our bags
+    assert(bindings.PAD1 == "EUIBagsPadUse", "A binding not restored")
+    Press("PAD1")
+    assert(used[1] == "sell 0 1", tostring(used[1])) -- UseContainerItem = attach here
+    Press("PADLTRIGGER")
+    Press("PAD1")
+    assert(pad.propagate == true and #used == 1, "A not handed back to the mailbox")
+    MailFrame:Hide()
+    Press("PADRIGHT")                  -- mailbox gone: bags take the pad and A back
+    assert(bindings.PAD1 == "EUIBagsPadUse")
+end)

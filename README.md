@@ -22,10 +22,15 @@ disabling this addon restores the stock behaviour.
 | Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
 | B | Close the menu, then the bags |
 | L2 / R2 (merchant) | Jump to the merchant's goods / back to the bags |
+| L2 / R2 (mailbox) | Hand the pad to the game's mail navigation / back to the bags |
 
 At a merchant the D-pad also reaches the goods and the page arrows: A buys a
 stack (or buys back on the Buyback tab), A on a bag item sells it. LB/RB tabs
 and closing stay Blizzard's own.
+
+At a mailbox the game's own navigation drives the mail (letters, attachments,
+tabs) as soon as it opens; R2 takes the pad to the bags, where A attaches the
+item on the Send Mail tab.
 
 All other buttons keep working as usual. Confirmation popups go back to
 Blizzard's own gamepad navigation.
