@@ -230,7 +230,7 @@ Test("bags closed out of combat -> A binding cleared", function()
     assert(#used == 0 and next(bindings) == nil)
 end)
 
-for _, panel in ipairs({ "MerchantFrame", "MailFrame" }) do
+for _, panel in ipairs({ "MerchantFrame", "MailFrame", "AuctionFrame" }) do
 Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", function()
     local f = CreateFrame("Frame", panel)
     EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the panel
@@ -253,3 +253,16 @@ Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", functi
     _G[panel] = nil
 end)
 end
+
+Test("auction house: A on a bag item puts it on the cursor and hands the pad back", function()
+    local f = CreateFrame("Frame", "AuctionHouseFrame")
+    EUI_Bags:Hide(); EUI_Bags:Show()
+    Press("PADRTRIGGER")
+    Press("PAD1")
+    assert(cursor and cursor.bag == 0 and cursor.slot == 1, "item not on the cursor")
+    assert(#used == 0, "item used instead")
+    assert(bindings.PAD1 == nil, "our A binding still shadows the auction house")
+    Press("PAD1")                      -- next A goes to the game (drops on its sell slot)
+    assert(pad.propagate == true)
+    f:Hide(); AuctionHouseFrame = nil
+end)

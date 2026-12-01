@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Auction house: the game's own pad navigation drives it, like the merchant and mailbox (L2/R2, B). A on a bag item picks it up and hands the pad back, so the next A drops it on the sell slot.
+
 ## 0.2.0
 
 - Merchant and mailbox: the game's own pad navigation drives the window again (buy stacks, pages, tabs, letters, attachments). R2 takes the pad to the bags, where A sells or attaches the item; L2 hands it back. B always closes the window the game's way. Nothing of the window's own code runs from the addon any more, so closing it no longer shows "blocked" for SetPreferredGamepadInteractTarget().
