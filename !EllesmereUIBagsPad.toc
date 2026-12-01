@@ -4,6 +4,7 @@
 ## Author: Serhii Voskresenskyi
 ## Version: @project-version@
 ## X-License: MIT
+## X-Curse-Project-ID: 1842603
 ## Dependencies: EllesmereUI
 
 # The "!" folder name loads this right after EllesmereUI and before
