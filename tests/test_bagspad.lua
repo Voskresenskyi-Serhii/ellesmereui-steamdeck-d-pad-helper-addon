@@ -230,7 +230,7 @@ Test("bags closed out of combat -> A binding cleared", function()
     assert(#used == 0 and next(bindings) == nil)
 end)
 
-for _, panel in ipairs({ "MerchantFrame", "MailFrame", "AuctionFrame" }) do
+for _, panel in ipairs({ "MerchantFrame", "MailFrame", "AuctionFrame", "CharacterFrame" }) do
 Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", function()
     local f = CreateFrame("Frame", panel)
     EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the panel

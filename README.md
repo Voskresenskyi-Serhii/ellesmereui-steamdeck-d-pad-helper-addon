@@ -21,11 +21,12 @@ disabling this addon restores the stock behaviour.
 | X | Pick up / put down the item (move, swap) |
 | Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
 | B | Close the menu, then the bags |
-| L2 / R2 (merchant, mailbox, auction house) | Hand the pad to the game's own navigation / back to the bags |
+| L2 / R2 (merchant, mailbox, auction house, character window) | Hand the pad to the game's own navigation / back to the bags |
 
 At a merchant or mailbox the game's own navigation drives that window as soon
 as it opens (buying stacks, pages, tabs, letters, attachments). R2 takes the pad
-to the bags, where A sells the item (merchant) or attaches it (Send Mail tab).
+to the bags, where A sells the item (merchant), attaches it (Send Mail tab) or
+equips it (character window).
 B always closes the window the game's way.
 
 At the auction house A on a bag item picks it up and hands the pad back to the

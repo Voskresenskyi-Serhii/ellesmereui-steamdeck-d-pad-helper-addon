@@ -3,7 +3,7 @@
 --    leaves Blizzard's bags. We answer "not Gamepad style" to the bags module only.
 -- 2) While Ellesmere's bag window is open the pad drives it:
 --    D-pad = move over item slots, sidebar and header buttons
---    L2/R2 at a merchant, mailbox or auction house = hand the pad to the game's own navigation / back to the bags
+--    L2/R2 at a merchant, mailbox, auction house or character window = hand the pad to the game's own navigation / back to the bags
 --    A = use/equip/sell item, or press the focused button
 --    X = pick up / put down item     Y = item menu     B = close menu / bags
 local EUI = EllesmereUI
@@ -222,11 +222,11 @@ local MENU = {
     PADDLEFT = NOOP, PADDRIGHT = NOOP, PAD3 = NOOP, PAD4 = NOOP,
 }
 
--- Merchant / mailbox / auction house: the game's own pad nav drives the panel (buy,
+-- Merchant / mailbox / auction house / character: the game's own pad nav drives the panel (buy,
 -- pages, tabs, letters, auctions). Running any of that panel's code from here taints the gamepad frame
 -- manager, and the client then blocks SetPreferredGamepadInteractTarget() when the
 -- panel closes. So the pad only lends it the buttons: L2 = panel (game), R2 = bags.
-local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "AuctionFrame" }
+local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "AuctionFrame", "CharacterFrame" }
 local function PanelOpen()
     for _, name in ipairs(PANELS) do
         if _G[name] and _G[name]:IsVisible() then return true end
@@ -258,7 +258,7 @@ local function Handler(button)
     if button == "PAD2" and PanelOpen() then return nil end
     -- Panel open: its own pad nav eats a propagated A (merchant buys its selection),
     -- so act here. UseContainerItem = sell at a merchant, attach on the Send Mail tab,
-    -- put up for auction at the auction house.
+    -- equip with the character window open.
     -- Auction house: no API puts an item in its sell slot without running the frame's
     -- own code (taint). So A puts the item on the cursor and hands the pad back to the
     -- game, where A on the sell slot drops it there the game's own way.
