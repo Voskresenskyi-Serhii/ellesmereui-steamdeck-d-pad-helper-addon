@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Character window: the game's own pad navigation drives it, like the merchant, mailbox and auction house (L2/R2, B). A on a bag item equips it.
 
