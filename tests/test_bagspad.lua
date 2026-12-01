@@ -230,61 +230,26 @@ Test("bags closed out of combat -> A binding cleared", function()
     assert(#used == 0 and next(bindings) == nil)
 end)
 
-Test("merchant open: D-pad reaches its goods, A buys", function()
-    MerchantFrame = CreateFrame("Frame", "MerchantFrame")
-    local item = CreateFrame("Button", "MerchantItem1ItemButton", MerchantFrame)
-    item.x, item.y = -100, 100
-    item.GetID = function() return 7 end
-    item:SetScript("OnClick", function() end)
-    local close = CreateFrame("Button", "MerchantFrameCloseButton", MerchantFrame)
-    close.x, close.y = -100, 90 -- nearer than nothing: must never be a target
-    close:SetScript("OnClick", function() error("Blizzard close clicked from addon code") end)
-    local paged
-    local nextPage = CreateFrame("Button", "MerchantNextPageButton", MerchantFrame)
-    nextPage.shown = false -- Gamepad style hides it...
-    nextPage:SetScript("OnClick", function() paged = true end)
-    local arrow = CreateFrame("Button", "MerchantPageTurnIndicatorRight", MerchantFrame)
-    arrow.x, arrow.y = -60, 50 -- ...and shows this arrow, which has no click of its own
-    local bought
-    BuyMerchantItem = function(i, n) bought = i .. "x" .. tostring(n) end
-    GameTooltip = CreateFrame("Frame")
-    EUI_Bags:Hide(); EUI_Bags:Show() -- reopen with the merchant: focus starts on its goods
-    Press("PAD1")
-    assert(bought == "7xnil", "stack buy: " .. tostring(bought))
-    Press("PADDRIGHT") -- into the bag: A sells directly, not propagated to the merchant
-    Press("PAD1")
-    assert(used[1] == "sell 0 1", tostring(used[1]))
-    used = {}; bought = nil
-    Press("PADLTRIGGER") -- L2: back to the merchant's goods
-    Press("PAD1")
-    assert(bought == "7xnil", tostring(bought))
-    Press("PADRTRIGGER"); Press("PAD1") -- R2: into the bags, A sells
-    assert(used[1] == "sell 0 1", tostring(used[1]))
-    used = {}; Press("PADLTRIGGER")
-    Press("PADDDOWN")  -- close button is not a target: focus stays on the item
-    Press("PAD1")
-    assert(bought == "7xnil")
-    assert(#used == 0, "bag item used instead")
-    Press("PADDDOWN"); Press("PAD1") -- page arrow is reachable
-    assert(paged, "next page not reached")
-    MerchantFrame:Hide()
-end)
-
-Test("mailbox: game nav first, R2 to bags (A attaches), L2 back", function()
-    MailFrame = CreateFrame("Frame", "MailFrame")
-    EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the mailbox
+for _, panel in ipairs({ "MerchantFrame", "MailFrame" }) do
+Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", function()
+    local f = CreateFrame("Frame", panel)
+    EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the panel
     pad.propagate = nil
-    Press("PADDDOWN")                  -- mailbox owns the pad: passes through
-    assert(pad.propagate == true, "D-pad not passed to the mailbox")
-    assert(bindings.PAD1 == nil, "our A binding shadows the mailbox's A")
+    Press("PADDDOWN")                  -- the panel owns the pad: passes through
+    assert(pad.propagate == true, "D-pad not passed to the panel")
+    assert(bindings.PAD1 == nil, "our A binding shadows the panel's A")
     Press("PADRTRIGGER")               -- into our bags
     assert(bindings.PAD1 == "EUIBagsPadUse", "A binding not restored")
     Press("PAD1")
-    assert(used[1] == "sell 0 1", tostring(used[1])) -- UseContainerItem = attach here
+    assert(used[1] == "sell 0 1", tostring(used[1])) -- UseContainerItem, not propagated
+    Press("PAD2")                      -- B in the bags still goes to the game (it closes the panel)
+    assert(pad.propagate == true and EUI_Bags:IsShown(), "B closed the panel from addon code")
     Press("PADLTRIGGER")
     Press("PAD1")
-    assert(pad.propagate == true and #used == 1, "A not handed back to the mailbox")
-    MailFrame:Hide()
-    Press("PADRIGHT")                  -- mailbox gone: bags take the pad and A back
+    assert(pad.propagate == true and #used == 1, "A not handed back to the panel")
+    f:Hide()
+    Press("PADRIGHT")                  -- panel gone: bags take the pad and A back
     assert(bindings.PAD1 == "EUIBagsPadUse")
+    _G[panel] = nil
 end)
+end

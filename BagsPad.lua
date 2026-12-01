@@ -2,9 +2,8 @@
 -- 1) Under WoW Forever's Gamepad interface style EllesmereUIBags stands down and
 --    leaves Blizzard's bags. We answer "not Gamepad style" to the bags module only.
 -- 2) While Ellesmere's bag window is open the pad drives it:
---    D-pad = move over item slots, sidebar and header buttons (and the merchant window)
---    L2/R2 at a merchant = jump to its goods / to the bags
---    L2/R2 at a mailbox = hand the pad to the game's mail navigation / back to the bags
+--    D-pad = move over item slots, sidebar and header buttons
+--    L2/R2 at a merchant or mailbox = hand the pad to the game's own navigation / back to the bags
 --    A = use/equip/sell item, or press the focused button
 --    X = pick up / put down item     Y = item menu     B = close menu / bags
 local EUI = EllesmereUI
@@ -30,13 +29,6 @@ hl:SetBackdropBorderColor(1, 0.82, 0, 1)
 hl:Hide()
 
 local function IsItem(b) return b.GetBagID and b:GetBagID() ~= nil end
-local function IsMerchantItem(b) return (b:GetName() or ""):find("^MerchantItem%d+ItemButton$") ~= nil end
--- Gamepad style hides the merchant's page buttons and shows these arrows instead;
--- A on an arrow clicks the hidden button (a disabled one ignores Click). Paging only
--- redraws goods (no panel show/hide), so it does not trip the gamepad block.
-local MERCHANT_PAGE = { MerchantPageTurnIndicatorLeft = "MerchantPrevPageButton",
-                        MerchantPageTurnIndicatorRight = "MerchantNextPageButton" }
-local function PageButton(b) return _G[MERCHANT_PAGE[b:GetName() or ""] or ""] end
 
 local function Collect(f, out)
     for _, c in ipairs({ f:GetChildren() }) do
@@ -55,23 +47,10 @@ local function Targets()
     local out = {}
     if EUI_Bags and EUI_Bags:IsVisible() then Collect(EUI_Bags, out) end
     if EUI_BagsWindow and EUI_BagsWindow:IsVisible() then Collect(EUI_BagsWindow, out) end
-    -- Merchant goods and page arrows only, never its tabs/close: running Blizzard panel code from
-    -- here taints the gamepad frame manager and the client then blocks
-    -- SetPreferredGamepadInteractTarget() when the merchant closes. LB/RB tabs stay native.
-    if MerchantFrame and MerchantFrame:IsVisible() then
-        for _, b in ipairs(Collect(MerchantFrame, {})) do
-            if IsMerchantItem(b) then out[#out + 1] = b end
-        end
-        for arrow in pairs(MERCHANT_PAGE) do
-            if _G[arrow] and _G[arrow]:IsVisible() then out[#out + 1] = _G[arrow] end
-        end
-    end
     return out
 end
 
--- Merchant open: start on its goods, where the game's own pad focus already sits.
 local function FirstItem(list)
-    for _, b in ipairs(list) do if IsMerchantItem(b) then return b end end
     for _, b in ipairs(list) do if IsItem(b) then return b end end
     return list[1]
 end
@@ -81,10 +60,7 @@ useBtn:SetAttribute("type", "macro")
 useBtn:RegisterForClicks("AnyDown") -- binding clicks fire on down and up; once is enough
 
 local function Focus(btn)
-    if cur and cur ~= btn then
-        if IsMerchantItem(cur) then GameTooltip:Hide()
-        elseif cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
-    end
+    if cur and cur ~= btn and cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
     cur = btn
     if not btn then
         hl:Hide()
@@ -95,13 +71,7 @@ local function Focus(btn)
     hl:SetPoint("TOPLEFT", btn, -2, 2)
     hl:SetPoint("BOTTOMRIGHT", btn, 2, -2)
     hl:Show()
-    if IsMerchantItem(btn) then
-        -- own tooltip, not the button's OnEnter (same taint as above); button ID = merchant index
-        GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-        if MerchantFrame.selectedTab == 2 then GameTooltip:SetBuybackItem(btn:GetID())
-        else GameTooltip:SetMerchantItem(btn:GetID()) end
-        GameTooltip:Show()
-    elseif not PageButton(btn) and btn:GetScript("OnEnter") then pcall(btn:GetScript("OnEnter"), btn) end
+    if btn:GetScript("OnEnter") then pcall(btn:GetScript("OnEnter"), btn) end
     if IsItem(btn) and not InCombatLockdown() then
         useBtn:SetAttribute("macrotext", ("/use %d %d"):format(btn:GetBagID(), btn:GetID()))
     end
@@ -252,21 +222,18 @@ local MENU = {
     PADDLEFT = NOOP, PADDRIGHT = NOOP, PAD3 = NOOP, PAD4 = NOOP,
 }
 
--- L2/R2 at a merchant: jump between its goods and the bags, as the game's own UI did.
-local function JumpTo(pred)
-    return function() for _, b in ipairs(Targets()) do if pred(b) then return Focus(b) end end end
+-- Merchant / mailbox: the game's own pad nav drives the panel (buy, pages, tabs,
+-- letters). Running any of that panel's code from here taints the gamepad frame
+-- manager, and the client then blocks SetPreferredGamepadInteractTarget() when the
+-- panel closes. So the pad only lends it the buttons: L2 = panel (game), R2 = bags.
+local function PanelOpen()
+    return (MailFrame and MailFrame:IsVisible()) or (MerchantFrame and MerchantFrame:IsVisible())
 end
-local TRIGGER = { PADLTRIGGER = JumpTo(IsMerchantItem), PADRTRIGGER = JumpTo(IsItem) }
-
--- Mail: the game's own pad nav drives the mailbox (opening a letter shows a panel,
--- which from addon code trips the gamepad block). The pad only lends it the
--- buttons: L2 = mailbox (game), R2 = our bags.
-local function MailOpen() return MailFrame and MailFrame:IsVisible() end
 local owner = CreateFrame("Frame")
-local mailNative = false
--- The mail nav takes A through a binding, which our A override would shadow.
-local function SetMailNative(on)
-    mailNative = on
+local native = false
+-- The panel nav takes A through a binding, which our A override would shadow.
+local function SetNative(on)
+    native = on
     if on then
         Focus(nil)
         ClearOverrideBindings(owner)
@@ -278,25 +245,18 @@ end
 local function Handler(button)
     if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
     if menu:IsShown() then return MENU[button] end
-    if mailNative and not MailOpen() then SetMailNative(false) end
-    if MailOpen() and button == "PADLTRIGGER" then return function() SetMailNative(true) end end
-    if MailOpen() and button == "PADRTRIGGER" then
-        return function() SetMailNative(false); Focus(FirstItem(Targets())) end
+    if native and not PanelOpen() then SetNative(false) end
+    if PanelOpen() and button == "PADLTRIGGER" then return function() SetNative(true) end end
+    if PanelOpen() and button == "PADRTRIGGER" then
+        return function() SetNative(false); Focus(FirstItem(Targets())) end
     end
-    if mailNative then return nil end
-    -- Merchant/mail open: its own pad nav eats a propagated A (buys its selection),
+    if native then return nil end
+    -- B at a panel is the game's: our CloseBags would close the panel from addon code (same block).
+    if button == "PAD2" and PanelOpen() then return nil end
+    -- Panel open: its own pad nav eats a propagated A (merchant buys its selection),
     -- so act here. UseContainerItem = sell at a merchant, attach on the Send Mail tab.
-    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and (MailOpen() or MerchantFrame and MerchantFrame:IsVisible()) then
+    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and PanelOpen() then
         return function() C_Container.UseContainerItem(cur:GetBagID(), cur:GetID()) end
-    end
-    if TRIGGER[button] and MerchantFrame and MerchantFrame:IsVisible() then return TRIGGER[button] end
-    if button == "PAD1" and cur and cur:IsVisible() and PageButton(cur) then
-        return function() PageButton(cur):Click() end
-    end
-    if button == "PAD1" and cur and cur:IsVisible() and IsMerchantItem(cur) then
-        return function()
-            if MerchantFrame.selectedTab == 2 then BuybackItem(cur:GetID()) else BuyMerchantItem(cur:GetID()) end
-        end
     end
     if button == "PAD1" and cur and cur:IsVisible() and not IsItem(cur) then
         return function() cur:Click("LeftButton") end
@@ -324,7 +284,7 @@ local function OnShow()
     PadEnable(true)
     C_Timer.After(0.1, function()
         if InCombatLockdown() or not EUI_Bags:IsVisible() then return end
-        if MailOpen() then return SetMailNative(true) end -- mailbox first, like the game's own UI
+        if PanelOpen() then return SetNative(true) end -- the panel first, like the game's own UI
         Focus(cur and cur:IsVisible() and cur or FirstItem(Targets())) -- also re-arms A for that slot
     end)
 end
