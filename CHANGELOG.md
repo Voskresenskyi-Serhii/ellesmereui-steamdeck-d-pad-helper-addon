@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - Auction house: the game's own pad navigation drives it, like the merchant and mailbox (L2/R2, B). A on a bag item picks it up and hands the pad back, so the next A drops it on the sell slot.
 
