@@ -21,6 +21,11 @@ disabling this addon restores the stock behaviour.
 | X | Pick up / put down the item (move, swap) |
 | Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
 | B | Close the menu, then the bags |
+| L2 / R2 (merchant) | Jump to the merchant's goods / back to the bags |
+
+At a merchant the D-pad also reaches the goods and the page arrows: A buys a
+stack (or buys back on the Buyback tab), A on a bag item sells it. LB/RB tabs
+and closing stay Blizzard's own.
 
 All other buttons keep working as usual. Confirmation popups go back to
 Blizzard's own gamepad navigation.

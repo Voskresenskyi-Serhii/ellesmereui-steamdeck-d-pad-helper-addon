@@ -18,6 +18,7 @@ C_Container = {
         return it and { itemID = it.id, quality = it.quality, isLocked = it.locked } or nil
     end,
     PickupContainerItem = function(b, s) if Item(b, s) then cursor = { bag = b, slot = s } end end,
+    UseContainerItem = function(b, s) used[#used + 1] = ("sell %d %d"):format(b, s) end,
 }
 ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { bag = b, slot = s } end }
 C_Item = {
@@ -46,7 +47,7 @@ function CreateFrame(kind, name, parent, template)
     local f = setmetatable({ kind = kind, parent = parent, children = {}, scripts = {}, attrs = {},
         shown = true, events = {}, secure = template and template:find("Secure") ~= nil }, F)
     if parent then parent.children[#parent.children + 1] = f end
-    if name then _G[name] = f end
+    if name then _G[name] = f; f.name = name end
     frames[#frames + 1] = f
     return f
 end
@@ -67,6 +68,7 @@ function F:RegisterEvent(e) self.events[e] = true end
 function F:IsObjectType(t) return self.kind == t end
 function F:IsMouseEnabled() return true end
 function F:GetWidth() return 30 end
+function F:GetName() return self.name end
 function F:GetEffectiveScale() return 1 end
 function F:GetCenter() return self.x, self.y end
 function F:EnableGamePadButton(on) NoCombat("EnableGamePadButton"); self.padOn = on end
@@ -226,4 +228,44 @@ Test("bags closed out of combat -> A binding cleared", function()
     EUI_Bags:Hide()
     Press("PAD1")
     assert(#used == 0 and next(bindings) == nil)
+end)
+
+Test("merchant open: D-pad reaches its goods, A buys", function()
+    MerchantFrame = CreateFrame("Frame", "MerchantFrame")
+    local item = CreateFrame("Button", "MerchantItem1ItemButton", MerchantFrame)
+    item.x, item.y = -100, 100
+    item.GetID = function() return 7 end
+    item:SetScript("OnClick", function() end)
+    local close = CreateFrame("Button", "MerchantFrameCloseButton", MerchantFrame)
+    close.x, close.y = -100, 90 -- nearer than nothing: must never be a target
+    close:SetScript("OnClick", function() error("Blizzard close clicked from addon code") end)
+    local paged
+    local nextPage = CreateFrame("Button", "MerchantNextPageButton", MerchantFrame)
+    nextPage.shown = false -- Gamepad style hides it...
+    nextPage:SetScript("OnClick", function() paged = true end)
+    local arrow = CreateFrame("Button", "MerchantPageTurnIndicatorRight", MerchantFrame)
+    arrow.x, arrow.y = -60, 50 -- ...and shows this arrow, which has no click of its own
+    local bought
+    BuyMerchantItem = function(i, n) bought = i .. "x" .. tostring(n) end
+    GameTooltip = CreateFrame("Frame")
+    EUI_Bags:Hide(); EUI_Bags:Show() -- reopen with the merchant: focus starts on its goods
+    Press("PAD1")
+    assert(bought == "7xnil", "stack buy: " .. tostring(bought))
+    Press("PADDRIGHT") -- into the bag: A sells directly, not propagated to the merchant
+    Press("PAD1")
+    assert(used[1] == "sell 0 1", tostring(used[1]))
+    used = {}; bought = nil
+    Press("PADLTRIGGER") -- L2: back to the merchant's goods
+    Press("PAD1")
+    assert(bought == "7xnil", tostring(bought))
+    Press("PADRTRIGGER"); Press("PAD1") -- R2: into the bags, A sells
+    assert(used[1] == "sell 0 1", tostring(used[1]))
+    used = {}; Press("PADLTRIGGER")
+    Press("PADDDOWN")  -- close button is not a target: focus stays on the item
+    Press("PAD1")
+    assert(bought == "7xnil")
+    assert(#used == 0, "bag item used instead")
+    Press("PADDDOWN"); Press("PAD1") -- page arrow is reachable
+    assert(paged, "next page not reached")
+    MerchantFrame:Hide()
 end)

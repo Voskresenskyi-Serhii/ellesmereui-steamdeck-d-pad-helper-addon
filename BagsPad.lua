@@ -2,7 +2,8 @@
 -- 1) Under WoW Forever's Gamepad interface style EllesmereUIBags stands down and
 --    leaves Blizzard's bags. We answer "not Gamepad style" to the bags module only.
 -- 2) While Ellesmere's bag window is open the pad drives it:
---    D-pad = move over item slots, sidebar and header buttons
+--    D-pad = move over item slots, sidebar and header buttons (and the merchant window)
+--    L2/R2 at a merchant = jump to its goods / to the bags
 --    A = use/equip/sell item, or press the focused button
 --    X = pick up / put down item     Y = item menu     B = close menu / bags
 local EUI = EllesmereUI
@@ -28,6 +29,13 @@ hl:SetBackdropBorderColor(1, 0.82, 0, 1)
 hl:Hide()
 
 local function IsItem(b) return b.GetBagID and b:GetBagID() ~= nil end
+local function IsMerchantItem(b) return (b:GetName() or ""):find("^MerchantItem%d+ItemButton$") ~= nil end
+-- Gamepad style hides the merchant's page buttons and shows these arrows instead;
+-- A on an arrow clicks the hidden button (a disabled one ignores Click). Paging only
+-- redraws goods (no panel show/hide), so it does not trip the gamepad block.
+local MERCHANT_PAGE = { MerchantPageTurnIndicatorLeft = "MerchantPrevPageButton",
+                        MerchantPageTurnIndicatorRight = "MerchantNextPageButton" }
+local function PageButton(b) return _G[MERCHANT_PAGE[b:GetName() or ""] or ""] end
 
 local function Collect(f, out)
     for _, c in ipairs({ f:GetChildren() }) do
@@ -46,10 +54,23 @@ local function Targets()
     local out = {}
     if EUI_Bags and EUI_Bags:IsVisible() then Collect(EUI_Bags, out) end
     if EUI_BagsWindow and EUI_BagsWindow:IsVisible() then Collect(EUI_BagsWindow, out) end
+    -- Merchant goods and page arrows only, never its tabs/close: running Blizzard panel code from
+    -- here taints the gamepad frame manager and the client then blocks
+    -- SetPreferredGamepadInteractTarget() when the merchant closes. LB/RB tabs stay native.
+    if MerchantFrame and MerchantFrame:IsVisible() then
+        for _, b in ipairs(Collect(MerchantFrame, {})) do
+            if IsMerchantItem(b) then out[#out + 1] = b end
+        end
+        for arrow in pairs(MERCHANT_PAGE) do
+            if _G[arrow] and _G[arrow]:IsVisible() then out[#out + 1] = _G[arrow] end
+        end
+    end
     return out
 end
 
+-- Merchant open: start on its goods, where the game's own pad focus already sits.
 local function FirstItem(list)
+    for _, b in ipairs(list) do if IsMerchantItem(b) then return b end end
     for _, b in ipairs(list) do if IsItem(b) then return b end end
     return list[1]
 end
@@ -59,14 +80,23 @@ useBtn:SetAttribute("type", "macro")
 useBtn:RegisterForClicks("AnyDown") -- binding clicks fire on down and up; once is enough
 
 local function Focus(btn)
-    if cur and cur ~= btn and cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
+    if cur and cur ~= btn then
+        if IsMerchantItem(cur) then GameTooltip:Hide()
+        elseif cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
+    end
     cur = btn
     if not btn then hl:Hide(); return end
     hl:ClearAllPoints()
     hl:SetPoint("TOPLEFT", btn, -2, 2)
     hl:SetPoint("BOTTOMRIGHT", btn, 2, -2)
     hl:Show()
-    if btn:GetScript("OnEnter") then pcall(btn:GetScript("OnEnter"), btn) end
+    if IsMerchantItem(btn) then
+        -- own tooltip, not the button's OnEnter (same taint as above); button ID = merchant index
+        GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+        if MerchantFrame.selectedTab == 2 then GameTooltip:SetBuybackItem(btn:GetID())
+        else GameTooltip:SetMerchantItem(btn:GetID()) end
+        GameTooltip:Show()
+    elseif not PageButton(btn) and btn:GetScript("OnEnter") then pcall(btn:GetScript("OnEnter"), btn) end
     if IsItem(btn) and not InCombatLockdown() then
         useBtn:SetAttribute("macrotext", ("/use %d %d"):format(btn:GetBagID(), btn:GetID()))
     end
@@ -217,9 +247,29 @@ local MENU = {
     PADDLEFT = NOOP, PADDRIGHT = NOOP, PAD3 = NOOP, PAD4 = NOOP,
 }
 
+-- L2/R2 at a merchant: jump between its goods and the bags, as the game's own UI did.
+local function JumpTo(pred)
+    return function() for _, b in ipairs(Targets()) do if pred(b) then return Focus(b) end end end
+end
+local TRIGGER = { PADLTRIGGER = JumpTo(IsMerchantItem), PADRTRIGGER = JumpTo(IsItem) }
+
 local function Handler(button)
     if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
     if menu:IsShown() then return MENU[button] end
+    -- Merchant open: its own pad nav eats a propagated A (buys its selection),
+    -- so sell here. UseContainerItem at a merchant = sell, allowed out of combat.
+    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and MerchantFrame and MerchantFrame:IsVisible() then
+        return function() C_Container.UseContainerItem(cur:GetBagID(), cur:GetID()) end
+    end
+    if TRIGGER[button] and MerchantFrame and MerchantFrame:IsVisible() then return TRIGGER[button] end
+    if button == "PAD1" and cur and cur:IsVisible() and PageButton(cur) then
+        return function() PageButton(cur):Click() end
+    end
+    if button == "PAD1" and cur and cur:IsVisible() and IsMerchantItem(cur) then
+        return function()
+            if MerchantFrame.selectedTab == 2 then BuybackItem(cur:GetID()) else BuyMerchantItem(cur:GetID()) end
+        end
+    end
     if button == "PAD1" and cur and cur:IsVisible() and not IsItem(cur) then
         return function() cur:Click("LeftButton") end
     end
@@ -305,3 +355,4 @@ hooksecurefunc("OpenBackpack", function()
         ToggleAllBags()
     end)
 end)
+
