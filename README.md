@@ -28,6 +28,7 @@ as it opens (buying stacks, pages, tabs, letters, attachments). R2 takes the pad
 to the bags, where A sells the item (merchant), attaches it (Send Mail tab) or
 equips it (character window).
 B always closes the window the game's way.
+A hint above the bags shows which trigger switches.
 
 At the auction house A on a bag item picks it up and hands the pad back to the
 game; A on the sell slot then drops it there.
@@ -59,6 +60,11 @@ Blizzard's own gamepad navigation.
   run. So a gamepad-enabled frame is shown together with the bag window and
   takes the D-pad, X, Y and B. A on an item falls through to a secure override
   binding (`/use bag slot`).
+
+## Translations
+
+The addon's texts are in [Locale.lua](Locale.lua) and follow the game client's
+language. Corrections from native speakers are welcome.
 
 ## Tests
 

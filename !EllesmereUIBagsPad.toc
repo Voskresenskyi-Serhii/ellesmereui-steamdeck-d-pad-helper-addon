@@ -9,4 +9,5 @@
 
 # The "!" folder name loads this right after EllesmereUI and before
 # EllesmereUIBags, which must see the PadGamepadUI wrapper at login.
+Locale.lua
 BagsPad.lua

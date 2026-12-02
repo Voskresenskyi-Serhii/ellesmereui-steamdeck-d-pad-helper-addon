@@ -59,6 +59,7 @@ function F:HookScript(k, fn)
 end
 function F:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
 function F:Hide() self.shown = false; if self.scripts.OnHide then self.scripts.OnHide(self) end end
+function F:SetShown(on) if on then self:Show() else self:Hide() end end
 function F:IsShown() return self.shown end
 function F:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
 function F:GetChildren() return table.unpack(self.children) end
@@ -73,7 +74,9 @@ function F:GetEffectiveScale() return 1 end
 function F:GetCenter() return self.x, self.y end
 function F:EnableGamePadButton(on) NoCombat("EnableGamePadButton"); self.padOn = on end
 function F:SetPropagateKeyboardInput(on) NoCombat("SetPropagateKeyboardInput"); self.propagate = on end
-function F:CreateFontString() return CreateFrame("FontString") end
+function F:CreateFontString() return CreateFrame("FontString", nil, self) end
+function F:SetText(t) self.text = t end
+function F:GetStringWidth() return #(self.text or "") * 7 end
 function F:Click(button) if self.scripts.OnClick then self.scripts.OnClick(self, button) end end
 
 function SetOverrideBindingClick(_, _, key, btn) NoCombat("SetOverrideBindingClick"); bindings[key] = btn end
@@ -86,11 +89,17 @@ function print() end
 C_Timer = { After = function(_, fn) fn() end }
 UIParent = CreateFrame("Frame")
 EllesmereUI = { PadGamepadUI = function() return true end }
+-- Blizzard's global strings as a German client has them
+DELETE, NO, CANCEL = "Löschen", "Nein", "Abbrechen"
+function GetLocale() return "deDE" end
+function GetBindingText(key) return "<" .. key .. ">" end
 
 ---------------------------------------------------------------------------
 -- Load the addon, build a 3-slot bag window, log in
 ---------------------------------------------------------------------------
-assert(loadfile("BagsPad.lua"))()
+local ns = {}
+assert(loadfile("Locale.lua"))("!EllesmereUIBagsPad", ns)
+assert(loadfile("BagsPad.lua"))("!EllesmereUIBagsPad", ns)
 
 EUI_Bags = CreateFrame("Frame")
 local slotBtn = {}
@@ -188,6 +197,56 @@ Test("delete: Rare item has no delete action", function()
     assert(#deleted == 0)
 end)
 
+Test("menu text comes from the client's own strings", function()
+    local function Shown(text)
+        for _, f in ipairs(frames) do if f.kind == "FontString" and f.shown and f.text == text then return true end end
+        error("no menu row: " .. text)
+    end
+    Press("PAD4")
+    Shown("Anpinnen / Loslösen"); Shown("|cffff5555Löschen|r"); Shown("Abbrechen")
+    Press("PADDDOWN"); Press("PAD1")
+    Shown("Nein"); Shown("|cffff5555Löschen: Item10|r")
+    for line in io.lines("BagsPad.lua") do
+        assert(not line:find("[\128-\255]"), "untranslated text in BagsPad.lua: " .. line)
+    end
+end)
+
+-- EllesmereUIBags pins on the slot's OnMouseUp; Button:Click() never runs that script.
+Test("menu: Pin / Unpin runs the slot's middle-button OnMouseUp", function()
+    local got
+    slotBtn[2]:HookScript("OnMouseUp", function(self, button) got = self == slotBtn[2] and button end)
+    Press("PADDRIGHT"); Press("PAD4"); Press("PAD1")
+    assert(got == "MiddleButton", "pin handler not called")
+end)
+
+Test("Rare item: greyed delete says why", function()
+    slots[0][1].quality = 3
+    Press("PAD4")
+    for _, f in ipairs(frames) do
+        if f.shown and f.text == "|cff808080Löschen (nur in Blizzards Taschen)|r" then return end
+    end
+    error("no greyed row")
+end)
+
+Test("locales: every client language has every text, unknown ones get English", function()
+    local real = GetLocale
+    local function Load(code)
+        GetLocale = function() return code end
+        local ns = {}
+        assert(loadfile("Locale.lua"))("x", ns)
+        return ns.L
+    end
+    local en = Load("enUS")
+    for _, code in ipairs({ "deDE", "frFR", "esES", "esMX", "itIT", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+        local L = Load(code)
+        for key in pairs(en) do
+            assert(rawget(L, key) and L[key] ~= en[key], code .. " misses " .. key)
+        end
+    end
+    assert(Load("xxXX").PIN == en.PIN)
+    GetLocale = real
+end)
+
 Test("combat: move focus to #2, A never uses #1", function()
     Press("PAD1")                               -- A on #1 before the fight (A passes through)
     Fire("PLAYER_REGEN_DISABLED"); combat = true
@@ -253,6 +312,26 @@ Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", functi
     _G[panel] = nil
 end)
 end
+
+Test("hint: shows which trigger switches, only while a panel is open", function()
+    local function Hint()
+        pad.scripts.OnUpdate(pad, 1)
+        for _, f in ipairs(frames) do
+            if f.text and f.text:find("TRIGGER") and f:IsVisible() then return f.text end
+        end
+    end
+    assert(Hint() == nil, "hint without a panel")
+    local f = CreateFrame("Frame", "MerchantFrame")
+    EUI_Bags:Hide(); EUI_Bags:Show()
+    assert(Hint() == "<PADRTRIGGER> Taschen", tostring(Hint()))
+    Press("PADRTRIGGER")
+    assert(Hint() == "<PADLTRIGGER> Zurück zum Fenster", tostring(Hint()))
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    assert(Hint() == nil, "hint in combat, where the triggers do nothing")
+    combat = false; Fire("PLAYER_REGEN_ENABLED")
+    f:Hide(); MerchantFrame = nil
+    assert(Hint() == nil, "hint left after the panel closed")
+end)
 
 Test("auction house: A on a bag item puts it on the cursor and hands the pad back", function()
     local f = CreateFrame("Frame", "AuctionHouseFrame")

@@ -6,9 +6,11 @@
 --    L2/R2 at a merchant, mailbox, auction house or character window = hand the pad to the game's own navigation / back to the bags
 --    A = use/equip/sell item, or press the focused button
 --    X = pick up / put down item     Y = item menu     B = close menu / bags
+local _, ns = ...
+local L = ns.L -- own texts (Locale.lua); DELETE, NO, CANCEL are the game's
 local EUI = EllesmereUI
 if not (EUI and EUI.PadGamepadUI) then return end
-if EUI_Bags then print("|cffff5555BagsPad:|r loaded after EllesmereUIBags, takeover may not apply") end
+if EUI_Bags then print("|cffff5555BagsPad:|r " .. L.LOAD_ORDER) end
 
 local origPadGamepadUI = EUI.PadGamepadUI
 EUI.PadGamepadUI = function()
@@ -132,16 +134,18 @@ end
 
 local function MenuOpen(items)
     menuItems, menuSel = items, 1
+    local width = 240
     for i, it in ipairs(items) do
         local fs = menu.rows[i] or menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         menu.rows[i] = fs
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", 10, -8 - (i - 1) * 20)
         fs:SetText(it.text)
+        width = math.max(width, fs:GetStringWidth() + 20) -- long translations, item names
         fs:Show()
     end
     for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:SetSize(240, 16 + #items * 20)
+    menu:SetSize(width, 16 + #items * 20)
     menu:ClearAllPoints()
     menu:SetPoint("TOPRIGHT", menuBtn, "TOPLEFT", -6, 0)
     menu:Show()
@@ -160,7 +164,7 @@ local function SafeDelete(bag, slot, guid)
     if InCombatLockdown() then return end
     local info = C_Container.GetContainerItemInfo(bag, slot)
     if not info or info.isLocked or SlotGUID(bag, slot) ~= guid then
-        print("|cffff5555BagsPad:|r the item in that slot changed, nothing deleted")
+        print("|cffff5555BagsPad:|r " .. L.ITEM_CHANGED)
         return
     end
     ClearCursor()
@@ -180,20 +184,24 @@ local function ItemMenu()
     local guid = SlotGUID(bag, slot)
     if not (info and guid) then return end
     local name = C_Item.GetItemNameByID(info.itemID) or "?"
-    local delete = { text = "|cff808080Видалити (лише через меню Blizzard)|r" }
+    local delete = { text = "|cff808080" .. DELETE .. " (" .. L.BLIZZARD_ONLY .. ")|r" }
     if (info.quality or 0) <= DELETE_MAX_QUALITY then
-        delete = { text = "|cffff5555Видалити|r", fn = function()
+        delete = { text = "|cffff5555" .. DELETE .. "|r", fn = function()
             MenuOpen({
-                { text = "Ні" },
-                { text = "|cffff5555Так, видалити " .. name .. "|r", fn = function() SafeDelete(bag, slot, guid) end },
+                { text = NO },
+                { text = "|cffff5555" .. DELETE .. ": " .. name .. "|r", fn = function() SafeDelete(bag, slot, guid) end },
             })
             return true -- keep the menu open on the confirm rows
         end }
     end
     MenuOpen({
-        { text = "Закріпити / відкріпити", fn = function() menuBtn:Click("MiddleButton") end },
+        -- EllesmereUIBags pins on the slot's OnMouseUp, which Click() does not run.
+        { text = L.PIN, fn = function()
+            local up = menuBtn:GetScript("OnMouseUp")
+            if up then up(menuBtn, "MiddleButton") end
+        end },
         delete,
-        { text = "Скасувати" },
+        { text = CANCEL },
     })
 end
 
@@ -309,6 +317,34 @@ local function OnHide()
     if not InCombatLockdown() then PadEnable(false) end -- in combat it already is
 end
 
+-- "[R2] Bags" / "[L2] Back to the window" above the bags while a panel is open.
+-- The button icon is the game's own, so it matches the connected controller.
+local function CreateHint()
+    local hint = CreateFrame("Frame", nil, pad, "BackdropTemplate")
+    hint:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    hint:SetBackdropColor(0.05, 0.05, 0.05, 0.9)
+    hint:SetPoint("BOTTOMRIGHT", pad, "TOPRIGHT", 0, 4)
+    hint:SetClampedToScreen(true)
+    hint:Hide()
+    local text = hint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    text:SetPoint("CENTER")
+    -- ponytail: polled 5x a second while the bags are open; panels load on demand and
+    -- hooking each one is more code than this.
+    local wait = 0
+    pad:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait - elapsed
+        if wait > 0 then return end
+        wait = 0.2
+        local show = PanelOpen() and not InCombatLockdown()
+        if show then
+            text:SetText(native and GetBindingText("PADRTRIGGER") .. " " .. L.HINT_BAGS
+                or GetBindingText("PADLTRIGGER") .. " " .. L.HINT_WINDOW)
+            hint:SetSize(text:GetStringWidth() + 20, 28)
+        end
+        hint:SetShown(show or false)
+    end)
+end
+
 local function HookPadFrame()
     pad = CreateFrame("Frame", nil, EUI_Bags)
     pad:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -319,6 +355,7 @@ local function HookPadFrame()
         self:SetPropagateKeyboardInput(not h)
         if h then h() end
     end)
+    CreateHint()
     PadEnable(EUI_Bags:IsVisible())
 end
 
