@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3
+
+- The item menu (Y) and the addon's messages follow the game client's language. They were always in Ukrainian before. Translations for all client languages are in `Locale.lua`; corrections are welcome.
+- Fixed: "Pin / Unpin" in the item menu did nothing.
+- New hint above the bags while a merchant, mailbox, auction house or character window is open: it shows which trigger switches between that window and the bags (R2 to the bags, where A sells the item; L2 back).
+- The item menu widens to fit long item names and translations.
+
 ## 0.2.2
 
 - Character window: the game's own pad navigation drives it, like the merchant, mailbox and auction house (L2/R2, B). A on a bag item equips it.
