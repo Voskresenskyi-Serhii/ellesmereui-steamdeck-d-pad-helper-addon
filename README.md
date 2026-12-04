@@ -52,7 +52,9 @@ Blizzard's own gamepad navigation.
 ## Limitations
 
 - In combat the pad controls are off and every button works as usual (WoW locks
-  the needed calls during combat). Bag navigation comes back when combat ends.
+  the needed calls during combat). Open bags close when combat starts, unless a
+  merchant or another such window is open. Bags opened during the fight get their
+  navigation when it ends.
 - The stack-split dialog has no D-pad support yet.
 
 ## How it works

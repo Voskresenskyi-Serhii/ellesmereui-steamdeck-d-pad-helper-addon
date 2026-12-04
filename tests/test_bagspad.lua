@@ -95,6 +95,8 @@ function debugstack() return "" end
 function GetTime() return 0 end
 function print() end
 C_Timer = { After = function(_, fn) fn() end }
+-- EllesmereUI replaces the game's function: it toggles its own window
+function ToggleAllBags() if EUI_Bags:IsShown() then EUI_Bags:Hide() else EUI_Bags:Show() end end
 UIParent = CreateFrame("Frame")
 EllesmereUI = { PadGamepadUI = function() return true end }
 -- Blizzard's global strings as a German client has them
@@ -183,10 +185,8 @@ Test("A picks the item up and never uses it; B puts it back, the next B closes",
     assert(#used == 0, "X used an item while one is held")
     Press("PAD2")
     assert(cursor == nil and EUI_Bags:IsShown(), "B must only put the item back")
-    local closed
-    ToggleAllBags = function() closed = true end
     Press("PAD2")
-    assert(closed, "bags not closed")
+    assert(not EUI_Bags:IsShown(), "bags not closed")
 end)
 
 Test("plain button: A presses it, X does nothing", function()
@@ -286,6 +286,26 @@ Test("locales: every client language has every text, unknown ones get English", 
     GetLocale = real
 end)
 
+Test("combat start closes open bags and puts a held item back", function()
+    Press("PAD1")
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    assert(not EUI_Bags:IsShown() and cursor == nil)
+    combat = false; Fire("PLAYER_REGEN_ENABLED")
+    assert(not EUI_Bags:IsShown(), "bags reopened after combat")
+end)
+
+Test("combat start: closed bags stay closed, bags at a panel stay open", function()
+    EUI_Bags:Hide()
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    assert(not EUI_Bags:IsShown(), "combat opened the bags")
+    combat = false; Fire("PLAYER_REGEN_ENABLED")
+    CreateFrame("Frame", "MerchantFrame")
+    EUI_Bags:Show()
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    assert(EUI_Bags:IsShown(), "bags closed from addon code at a merchant")
+    MerchantFrame = nil
+end)
+
 Test("combat: move focus to #2, X never uses #1", function()
     Press("PAD3")                               -- X on #1 before the fight (X passes through)
     Fire("PLAYER_REGEN_DISABLED"); combat = true
@@ -295,10 +315,12 @@ Test("combat: move focus to #2, X never uses #1", function()
 end)
 
 Test("combat: after combat X follows the current focus", function()
-    Press("PADDRIGHT")                          -- focus #2 out of combat
     Fire("PLAYER_REGEN_DISABLED"); combat = true
+    EUI_Bags:Show()                             -- reopened by hand in the fight
+    slotBtn[1].shown = false                    -- so the focus has to land on #2
     combat = false; Fire("PLAYER_REGEN_ENABLED")
     Press("PAD3")
+    slotBtn[1].shown = true
     assert(used[1] == "/use 0 2", tostring(used[1]))
 end)
 

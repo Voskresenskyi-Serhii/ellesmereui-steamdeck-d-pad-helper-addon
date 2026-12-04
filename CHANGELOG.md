@@ -6,6 +6,7 @@
 - B puts a held item back first and closes the bags only on the next press.
 - New bar under the bags: it shows what A, X, Y and B do to the focused item, for example "Sell" at a merchant.
 - The focus glow follows the pad: the bags light up while the cursor is in them, and the merchant, mailbox or other window does not. Its button legend is hidden for that time too. Color and opacity come from the game's gamepad settings.
+- Open bags close when combat starts, since the pad cannot close them during a fight. A held item goes back to its slot. With a merchant or another such window open they stay.
 - Button icons match the connected controller (letters or shapes).
 
 ## 0.2.3

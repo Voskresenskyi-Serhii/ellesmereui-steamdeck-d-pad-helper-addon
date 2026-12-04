@@ -484,6 +484,12 @@ owner:SetScript("OnEvent", function(_, event)
         HookPadFrame()
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- Fires just before lockdown: the last moment protected changes are allowed.
+        -- The pad cannot close the bags in combat, so they close now. Not with a panel
+        -- open: closing them from addon code there can close the panel too (taint).
+        if EUI_Bags:IsVisible() and not PanelOpen() then
+            if CursorHasItem() then ClearCursor() end
+            CloseBags()
+        end
         menu:Hide()
         hl:Hide()
         PadEnable(false)
