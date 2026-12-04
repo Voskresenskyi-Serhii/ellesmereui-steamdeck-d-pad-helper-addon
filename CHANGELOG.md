@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
 
 - **A and X have swapped, to match the game's own bags.** A now picks an item up and puts it down. X does what fits the item: sell at a merchant, attach to a letter, equip, use, read or open.
 - B puts a held item back first and closes the bags only on the next press.
