@@ -4,8 +4,10 @@
 -- 2) While Ellesmere's bag window is open the pad drives it:
 --    D-pad = move over item slots, sidebar and header buttons
 --    L2/R2 at a merchant, mailbox, auction house or character window = hand the pad to the game's own navigation / back to the bags
---    A = use/equip/sell item, or press the focused button
---    X = pick up / put down item     Y = item menu     B = close menu / bags
+--    Face buttons as on the game's own bags:
+--    A = pick up / put down item, or press the focused button
+--    X = sell / attach / equip / use / open the item     Y = item menu
+--    B = put the held item back, else close menu / bags
 local _, ns = ...
 local L = ns.L -- own texts (Locale.lua); DELETE, NO, CANCEL are the game's
 local EUI = EllesmereUI
@@ -74,8 +76,8 @@ local function Focus(btn)
     hl:SetPoint("BOTTOMRIGHT", btn, 2, -2)
     hl:Show()
     if btn:GetScript("OnEnter") then pcall(btn:GetScript("OnEnter"), btn) end
-    if IsItem(btn) and not InCombatLockdown() then
-        useBtn:SetAttribute("macrotext", ("/use %d %d"):format(btn:GetBagID(), btn:GetID()))
+    if not InCombatLockdown() then
+        useBtn:SetAttribute("macrotext", IsItem(btn) and ("/use %d %d"):format(btn:GetBagID(), btn:GetID()) or "")
     end
 end
 
@@ -105,12 +107,7 @@ local function Move(dx, dy)
     if best then Focus(best) end
 end
 
-local function Pick()
-    if cur and cur:IsVisible() and IsItem(cur) then C_Container.PickupContainerItem(cur:GetBagID(), cur:GetID()) end
-end
-
 local function CloseBags()
-    ClearCursor()
     if EUI_Bags:IsVisible() then ToggleAllBags() end
 end
 
@@ -214,14 +211,14 @@ end
 ---------------------------------------------------------------------------
 -- Pad input. Gamepad style: WorldFrame takes pad buttons before key bindings
 -- run, so a gamepad-enabled frame shown with the bags grabs them first.
--- Unhandled buttons propagate on; A on an item propagates to the override
+-- Unhandled buttons propagate on; X on an item propagates to the override
 -- binding below (secure item use).
 ---------------------------------------------------------------------------
 local NOOP = function() end
 local PAD = {
     PADDUP = function() Move(0, 1) end, PADDDOWN = function() Move(0, -1) end,
     PADDLEFT = function() Move(-1, 0) end, PADDRIGHT = function() Move(1, 0) end,
-    PAD3 = Pick, PAD4 = ItemMenu, PAD2 = CloseBags,
+    PAD4 = ItemMenu, PAD2 = CloseBags,
 }
 local MENU = {
     PADDUP = function() menuSel = math.max(1, menuSel - 1); MenuPaint() end,
@@ -234,23 +231,62 @@ local MENU = {
 -- pages, tabs, letters, auctions). Running any of that panel's code from here taints the gamepad frame
 -- manager, and the client then blocks SetPreferredGamepadInteractTarget() when the
 -- panel closes. So the pad only lends it the buttons: L2 = panel (game), R2 = bags.
-local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "AuctionFrame", "CharacterFrame" }
+local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "CharacterFrame" }
+local function Visible(name) return _G[name] and _G[name]:IsVisible() end
 local function PanelOpen()
     for _, name in ipairs(PANELS) do
-        if _G[name] and _G[name]:IsVisible() then return true end
+        if Visible(name) then return true end
     end
 end
 local owner = CreateFrame("Frame")
 local native = false
--- The panel nav takes A through a binding, which our A override would shadow.
+local nextPoll = 0 -- seconds until the hints and the focus glow are refreshed
+-- The panel nav takes the face buttons through bindings, which our X override would shadow.
 local function SetNative(on)
     native = on
+    nextPoll = 0
     if on then
         Focus(nil)
         ClearOverrideBindings(owner)
     else
-        SetOverrideBindingClick(owner, true, "PAD1", "EUIBagsPadUse")
+        SetOverrideBindingClick(owner, true, "PAD3", "EUIBagsPadUse")
     end
+end
+
+-- Auction house: no API puts an item in its sell slot without running the frame's
+-- own code (taint). So the item goes on the cursor and the pad back to the game,
+-- where A on the sell slot drops it there the game's own way.
+local function ToAuction()
+    C_Container.PickupContainerItem(cur:GetBagID(), cur:GetID())
+    SetNative(true)
+end
+
+local function FocusedItem()
+    if cur and cur:IsVisible() and IsItem(cur) then
+        return C_Container.GetContainerItemInfo(cur:GetBagID(), cur:GetID())
+    end
+end
+
+local function Press() -- A
+    if not (cur and cur:IsVisible()) then return end
+    if not IsItem(cur) then return cur:Click("LeftButton") end
+    if Visible("AuctionHouseFrame") and FocusedItem() and not CursorHasItem() then return ToAuction() end
+    C_Container.PickupContainerItem(cur:GetBagID(), cur:GetID())
+end
+
+-- X on the focused item: its label, and the function when the addon may do it itself.
+-- No function = the secure /use binding does it: only that may use an item.
+local function ItemAction(info)
+    local function Use() C_Container.UseContainerItem(cur:GetBagID(), cur:GetID()) end
+    if Visible("MerchantFrame") then return CONTEXT_ACTION_LABEL_SELL, Use end
+    if Visible("AuctionHouseFrame") then return CONTEXT_ACTION_LABEL_SELL, ToAuction end
+    if Visible("SendMailFrame") then return L.ATTACH, Use end
+    if info.isReadable then return CONTEXT_ACTION_LABEL_READ end
+    if info.hasLoot then return CONTEXT_ACTION_LABEL_OPEN end
+    if C_Item.IsEquippableItem(info.itemID) then
+        return CONTEXT_ACTION_LABEL_EQUIP, Visible("CharacterFrame") and Use or nil
+    end
+    if C_Item.IsUsableItem(info.itemID) then return CONTEXT_ACTION_LABEL_USE end
 end
 
 local function Handler(button)
@@ -262,26 +298,17 @@ local function Handler(button)
         return function() SetNative(false); Focus(FirstItem(Targets())) end
     end
     if native then return nil end
-    -- B at a panel is the game's: our CloseBags would close the panel from addon code (same block).
-    if button == "PAD2" and PanelOpen() then return nil end
-    -- Panel open: its own pad nav eats a propagated A (merchant buys its selection),
-    -- so act here. UseContainerItem = sell at a merchant, attach on the Send Mail tab,
-    -- equip with the character window open.
-    -- Auction house: no API puts an item in its sell slot without running the frame's
-    -- own code (taint). So A puts the item on the cursor and hands the pad back to the
-    -- game, where A on the sell slot drops it there the game's own way.
-    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and AuctionHouseFrame and AuctionHouseFrame:IsVisible() then
-        return function()
-            ClearCursor()
-            C_Container.PickupContainerItem(cur:GetBagID(), cur:GetID())
-            SetNative(true)
-        end
+    if button == "PAD1" then return Press end
+    if button == "PAD2" then
+        if CursorHasItem() then return ClearCursor end
+        -- B at a panel is the game's: our CloseBags would close the panel from addon code (same block).
+        if PanelOpen() then return nil end
     end
-    if button == "PAD1" and cur and cur:IsVisible() and IsItem(cur) and PanelOpen() then
-        return function() C_Container.UseContainerItem(cur:GetBagID(), cur:GetID()) end
-    end
-    if button == "PAD1" and cur and cur:IsVisible() and not IsItem(cur) then
-        return function() cur:Click("LeftButton") end
+    if button == "PAD3" then
+        local info = FocusedItem()
+        if not info or CursorHasItem() then return NOOP end
+        local _, fn = ItemAction(info)
+        return fn
     end
     return PAD[button]
 end
@@ -290,12 +317,12 @@ local pad -- gamepad-enabled frame shown with the bags
 
 -- Combat: propagation, attributes and bindings are all locked, so the pad can't
 -- follow the focus. The whole fight belongs to the game instead: the pad frame
--- lets every button through and A has no binding (no stale /use ever fires).
+-- lets every button through and X has no binding (no stale /use ever fires).
 local function PadEnable(on)
     pad:EnableGamePadButton(on)
     pad:SetPropagateKeyboardInput(true)
     if on then
-        SetOverrideBindingClick(owner, true, "PAD1", "EUIBagsPadUse")
+        SetOverrideBindingClick(owner, true, "PAD3", "EUIBagsPadUse")
     else
         ClearOverrideBindings(owner)
     end
@@ -307,41 +334,125 @@ local function OnShow()
     C_Timer.After(0.1, function()
         if InCombatLockdown() or not EUI_Bags:IsVisible() then return end
         if PanelOpen() then return SetNative(true) end -- the panel first, like the game's own UI
-        Focus(cur and cur:IsVisible() and cur or FirstItem(Targets())) -- also re-arms A for that slot
+        Focus(cur and cur:IsVisible() and cur or FirstItem(Targets())) -- also re-arms X for that slot
     end)
 end
 
+-- The game never learns that the pad is in the bags, so its own window keeps the focus
+-- glow, the cursor, the button legend and the LB / RB marks. While the bags have the pad
+-- these are made transparent (widget state only, none of the window's code runs) and the
+-- bags get the same glow.
+local glow
+local dimmed = {} -- frame -> the alpha it had
+local GLOW_COLOR = { [1] = { 1, 0.9, 0.4 }, [2] = { 0, 0, 0 }, [3] = { 0.3, 0.5, 1 } } -- as in FocusEffects.lua
+
+local function Dim(f)
+    if not f then return end
+    dimmed[f] = dimmed[f] or f:GetAlpha()
+    f:SetAlpha(0)
+end
+
+-- Legends hang on the window or on its pages (inbox, send mail), hence two levels.
+local function DimLegends(f, depth)
+    Dim(f.TabIndicators)
+    for _, c in ipairs({ f:GetChildren() }) do
+        if not c:IsForbidden() then
+            if c.promptContainerFrame then Dim(c) elseif depth > 1 then DimLegends(c, depth - 1) end
+        end
+    end
+end
+
+local function ShowFocus(bags)
+    glow:SetShown(bags)
+    if not bags then
+        for f, alpha in pairs(dimmed) do f:SetAlpha(alpha); dimmed[f] = nil end
+        return
+    end
+    glow.texture:SetVertexColor(unpack(GLOW_COLOR[tonumber(C_CVar.GetCVar("GamepadFocusStateColor"))] or GLOW_COLOR[1]))
+    glow:SetAlpha(tonumber(C_CVar.GetCVar("GamepadFocusStateOpacity")) or 1)
+    Dim(SmartNavigation and SmartNavigation.Pointer)
+    local focused = GamepadMode and GamepadMode.FrameControlsManager and GamepadMode.FrameControlsManager.focusedFrame
+    if focused then
+        Dim(focused.FrameGlow)
+        DimLegends(focused, 2)
+    end
+end
+
+local function CreateGlow()
+    glow = CreateFrame("Frame", nil, pad)
+    glow:SetPoint("TOPLEFT", pad, -10, 14)
+    glow:SetPoint("BOTTOMRIGHT", pad, 14, -14)
+    glow.texture = glow:CreateTexture(nil, "BACKGROUND")
+    glow.texture:SetScale(0.5)
+    glow.texture:SetAllPoints()
+    glow.texture:SetAtlas("gamepad-uiframemetal-focus")
+    glow:Hide()
+end
+
 local function OnHide()
+    ShowFocus(false)
     menu:Hide()
     Focus(nil)
     if not InCombatLockdown() then PadEnable(false) end -- in combat it already is
 end
 
--- "[R2] Bags" / "[L2] Back to the window" above the bags while a panel is open.
--- The button icon is the game's own, so it matches the connected controller.
-local function CreateHint()
-    local hint = CreateFrame("Frame", nil, pad, "BackdropTemplate")
-    hint:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    hint:SetBackdropColor(0.05, 0.05, 0.05, 0.9)
-    hint:SetPoint("BOTTOMRIGHT", pad, "TOPRIGHT", 0, 4)
-    hint:SetClampedToScreen(true)
-    hint:Hide()
-    local text = hint:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local function CreateBar(point, relPoint, y)
+    local bar = CreateFrame("Frame", nil, pad, "BackdropTemplate")
+    bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    bar:SetBackdropColor(0.05, 0.05, 0.05, 0.9)
+    bar:SetPoint(point, pad, relPoint, 0, y)
+    bar:SetClampedToScreen(true)
+    bar:Hide()
+    local text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     text:SetPoint("CENTER")
+    return function(str)
+        if str then
+            text:SetText(str)
+            bar:SetSize(text:GetStringWidth() + 20, 28)
+        end
+        bar:SetShown(str ~= nil)
+    end
+end
+
+-- The game's own icon for the connected controller (letters, shapes). GetBindingText
+-- knows only numbered buttons here, so it is the fallback for a controller without icons.
+local function Icon(key)
+    local ok, atlas = pcall(function() return InputIconTextureSetUtility.GetNormalActiveInputIconButtonTexture(key) end)
+    return ok and atlas and CreateAtlasMarkup(atlas, 24, 24) or GetBindingText(key)
+end
+
+-- "[A] Select  [X] Sell  ..." for the focused button, with the game's own labels.
+local function ActionText()
+    local out = {}
+    local function Add(key, label) if label then out[#out + 1] = Icon(key) .. " " .. label end end
+    local info, held = FocusedItem(), CursorHasItem()
+    if cur and cur:IsVisible() and (info or held or not IsItem(cur)) then Add("PAD1", ACTION_LABEL_SELECT) end
+    if info and not held then
+        Add("PAD3", (ItemAction(info)))
+        Add("PAD4", L.MORE)
+    end
+    Add("PAD2", held and FRAME_ACTION_BACK or FRAME_ACTION_CLOSE)
+    return table.concat(out, "   ")
+end
+
+-- Above the bags, while a panel is open: "[R2] Bags" / "[L2] Back to the window".
+-- Below them: what the face buttons do now.
+local function CreateHints()
+    local setSwitch = CreateBar("BOTTOMRIGHT", "TOPRIGHT", 4)
+    local setActions = CreateBar("TOPRIGHT", "BOTTOMRIGHT", -4)
     -- ponytail: polled 5x a second while the bags are open; panels load on demand and
     -- hooking each one is more code than this.
-    local wait = 0
     pad:SetScript("OnUpdate", function(_, elapsed)
-        wait = wait - elapsed
-        if wait > 0 then return end
-        wait = 0.2
-        local show = PanelOpen() and not InCombatLockdown()
-        if show then
-            text:SetText(native and GetBindingText("PADRTRIGGER") .. " " .. L.HINT_BAGS
-                or GetBindingText("PADLTRIGGER") .. " " .. L.HINT_WINDOW)
-            hint:SetSize(text:GetStringWidth() + 20, 28)
-        end
-        hint:SetShown(show or false)
+        nextPoll = nextPoll - elapsed
+        if nextPoll > 0 then return end
+        nextPoll = 0.2
+        local fight, panel = InCombatLockdown(), PanelOpen()
+        local inPanel = native and panel
+        setSwitch(panel and not fight and (inPanel and Icon("PADRTRIGGER") .. " " .. L.HINT_BAGS
+            or Icon("PADLTRIGGER") .. " " .. L.HINT_WINDOW) or nil)
+        local popup = StaticPopup1 and StaticPopup1:IsShown()
+        ShowFocus(not (fight or inPanel or popup))
+        setActions(not (fight or inPanel or menu:IsShown()) and ActionText() or nil)
     end)
 end
 
@@ -355,7 +466,8 @@ local function HookPadFrame()
         self:SetPropagateKeyboardInput(not h)
         if h then h() end
     end)
-    CreateHint()
+    CreateGlow()
+    CreateHints()
     PadEnable(EUI_Bags:IsVisible())
 end
 

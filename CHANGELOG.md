@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A and X have swapped, to match the game's own bags.** A now picks an item up and puts it down. X does what fits the item: sell at a merchant, attach to a letter, equip, use, read or open.
+- B puts a held item back first and closes the bags only on the next press.
+- New bar under the bags: it shows what A, X, Y and B do to the focused item, for example "Sell" at a merchant.
+- The focus glow follows the pad: the bags light up while the cursor is in them, and the merchant, mailbox or other window does not. Its button legend is hidden for that time too. Color and opacity come from the game's gamepad settings.
+- Button icons match the connected controller (letters or shapes).
+
 ## 0.2.3
 
 - The item menu (Y) and the addon's messages follow the game client's language. They were always in Ukrainian before. Translations for all client languages are in `Locale.lua`; corrections are welcome.

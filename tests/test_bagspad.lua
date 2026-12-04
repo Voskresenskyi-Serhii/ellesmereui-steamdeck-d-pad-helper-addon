@@ -15,7 +15,7 @@ local function Item(bag, slot) return slots[bag] and slots[bag][slot] end
 C_Container = {
     GetContainerItemInfo = function(b, s)
         local it = Item(b, s)
-        return it and { itemID = it.id, quality = it.quality, isLocked = it.locked } or nil
+        return it and { itemID = it.id, quality = it.quality, isLocked = it.locked, hasLoot = it.loot } or nil
     end,
     PickupContainerItem = function(b, s) if Item(b, s) then cursor = { bag = b, slot = s } end end,
     UseContainerItem = function(b, s) used[#used + 1] = ("sell %d %d"):format(b, s) end,
@@ -25,9 +25,12 @@ C_Item = {
     DoesItemExist = function(loc) return Item(loc.bag, loc.slot) ~= nil end,
     GetItemGUID = function(loc) return Item(loc.bag, loc.slot).guid end,
     GetItemNameByID = function(id) return "Item" .. id end,
+    IsEquippableItem = function(id) return id == 11 end,
+    IsUsableItem = function(id) return id == 10 end,
 }
 C_Cursor = { GetCursorItem = function() return cursor end }
 ClearCursor = function() cursor = nil end
+CursorHasItem = function() return cursor ~= nil end
 DeleteCursorItem = function()
     deleted[#deleted + 1] = Item(cursor.bag, cursor.slot).guid
     slots[cursor.bag][cursor.slot] = nil
@@ -40,8 +43,9 @@ Enum = { ItemQuality = { Uncommon = 2 } }
 ---------------------------------------------------------------------------
 local frames, bindings = {}, {}
 local F = {}
--- Unknown widget API (Capitalized) is a no-op; lowercase keys are plain fields.
-F.__index = function(_, k) return F[k] or (k:match("^%u") and function() end or nil) end
+-- Unknown widget API (Capitalized) is a no-op; lowercase keys and child frames are plain fields.
+local CHILD = { TabIndicators = true, FrameGlow = true }
+F.__index = function(_, k) return F[k] or (not CHILD[k] and k:match("^%u") and function() end or nil) end
 
 function CreateFrame(kind, name, parent, template)
     local f = setmetatable({ kind = kind, parent = parent, children = {}, scripts = {}, attrs = {},
@@ -75,6 +79,10 @@ function F:GetCenter() return self.x, self.y end
 function F:EnableGamePadButton(on) NoCombat("EnableGamePadButton"); self.padOn = on end
 function F:SetPropagateKeyboardInput(on) NoCombat("SetPropagateKeyboardInput"); self.propagate = on end
 function F:CreateFontString() return CreateFrame("FontString", nil, self) end
+function F:CreateTexture() return CreateFrame("Texture", nil, self) end
+function F:SetAlpha(a) self.alpha = a end
+function F:GetAlpha() return self.alpha or 1 end
+function F:IsForbidden() return false end
 function F:SetText(t) self.text = t end
 function F:GetStringWidth() return #(self.text or "") * 7 end
 function F:Click(button) if self.scripts.OnClick then self.scripts.OnClick(self, button) end end
@@ -91,7 +99,12 @@ UIParent = CreateFrame("Frame")
 EllesmereUI = { PadGamepadUI = function() return true end }
 -- Blizzard's global strings as a German client has them
 DELETE, NO, CANCEL = "Löschen", "Nein", "Abbrechen"
+ACTION_LABEL_SELECT, FRAME_ACTION_BACK, FRAME_ACTION_CLOSE = "select", "back", "close"
+CONTEXT_ACTION_LABEL_SELL, CONTEXT_ACTION_LABEL_READ, CONTEXT_ACTION_LABEL_OPEN = "sell", "read", "open"
+CONTEXT_ACTION_LABEL_EQUIP, CONTEXT_ACTION_LABEL_USE = "equip", "use"
 function GetLocale() return "deDE" end
+C_CVar = { GetCVar = function(k) return k == "GamepadFocusStateOpacity" and "0.8" or "1" end }
+unpack = unpack or table.unpack -- the game's Lua 5.1 has it as a global
 function GetBindingText(key) return "<" .. key .. ">" end
 
 ---------------------------------------------------------------------------
@@ -157,10 +170,36 @@ local function Test(name, fn)
 end
 
 ---------------------------------------------------------------------------
-Test("A uses the focused slot out of combat", function()
+Test("X uses the focused slot out of combat", function()
     Press("PADDRIGHT")
-    Press("PAD1")
+    Press("PAD3")
     assert(used[1] == "/use 0 2", tostring(used[1]))
+end)
+
+Test("A picks the item up and never uses it; B puts it back, the next B closes", function()
+    Press("PAD1")
+    assert(cursor and cursor.slot == 1 and #used == 0)
+    Press("PAD3")
+    assert(#used == 0, "X used an item while one is held")
+    Press("PAD2")
+    assert(cursor == nil and EUI_Bags:IsShown(), "B must only put the item back")
+    local closed
+    ToggleAllBags = function() closed = true end
+    Press("PAD2")
+    assert(closed, "bags not closed")
+end)
+
+Test("plain button: A presses it, X does nothing", function()
+    local b = CreateFrame("Button", nil, EUI_Bags)
+    b.x, b.y = 40, 200
+    local clicked
+    b:SetScript("OnClick", function() clicked = true end)
+    Press("PADDUP"); Press("PAD3")
+    assert(#used == 0 and not clicked, "X on a plain button used " .. tostring(used[1]))
+    assert(EUIBagsPadUse:GetAttribute("macrotext") == "", "stale /use left on X")
+    Press("PAD1")
+    assert(clicked, "A did not press the button")
+    table.remove(EUI_Bags.children)
 end)
 
 Test("delete: slot content swapped before confirm -> new item survives", function()
@@ -247,71 +286,117 @@ Test("locales: every client language has every text, unknown ones get English", 
     GetLocale = real
 end)
 
-Test("combat: move focus to #2, A never uses #1", function()
-    Press("PAD1")                               -- A on #1 before the fight (A passes through)
+Test("combat: move focus to #2, X never uses #1", function()
+    Press("PAD3")                               -- X on #1 before the fight (X passes through)
     Fire("PLAYER_REGEN_DISABLED"); combat = true
     Press("PADDRIGHT")
-    Press("PAD1")
+    Press("PAD3")
     assert(#used == 1, "used in combat: " .. tostring(used[2]))
 end)
 
-Test("combat: after combat A follows the current focus", function()
+Test("combat: after combat X follows the current focus", function()
     Press("PADDRIGHT")                          -- focus #2 out of combat
     Fire("PLAYER_REGEN_DISABLED"); combat = true
     combat = false; Fire("PLAYER_REGEN_ENABLED")
-    Press("PAD1")
+    Press("PAD3")
     assert(used[1] == "/use 0 2", tostring(used[1]))
 end)
 
-Test("combat: bags closed mid-fight -> A does nothing", function()
+Test("combat: bags closed mid-fight -> X does nothing", function()
     Fire("PLAYER_REGEN_DISABLED"); combat = true
     EUI_Bags:Hide()
-    Press("PAD1")
+    Press("PAD3")
     EUI_Bags:Show(); EUI_Bags:Hide()            -- reopen and close in the same fight
-    Press("PAD1")
+    Press("PAD3")
     assert(#used == 0, "used " .. tostring(used[1]))
 end)
 
-Test("combat: bags opened mid-fight -> A works after combat", function()
+Test("combat: bags opened mid-fight -> X works after combat", function()
     EUI_Bags:Hide()
     Fire("PLAYER_REGEN_DISABLED"); combat = true
     EUI_Bags:Show()
-    Press("PAD1")
+    Press("PAD3")
     assert(#used == 0)
     combat = false; Fire("PLAYER_REGEN_ENABLED")
-    Press("PAD1")
+    Press("PAD3")
     assert(used[1] == "/use 0 1", tostring(used[1]))
 end)
 
-Test("bags closed out of combat -> A binding cleared", function()
+Test("bags closed out of combat -> X binding cleared", function()
     EUI_Bags:Hide()
-    Press("PAD1")
+    Press("PAD3")
     assert(#used == 0 and next(bindings) == nil)
 end)
 
-for _, panel in ipairs({ "MerchantFrame", "MailFrame", "AuctionFrame", "CharacterFrame" }) do
-Test(panel .. ": game nav first, R2 to bags (A sells/attaches), L2 back", function()
+for _, panel in ipairs({ "MerchantFrame", "MailFrame", "CharacterFrame" }) do
+Test(panel .. ": game nav first, R2 to bags (X acts), L2 back", function()
     local f = CreateFrame("Frame", panel)
     EUI_Bags:Hide(); EUI_Bags:Show()   -- bags open with the panel
     pad.propagate = nil
     Press("PADDDOWN")                  -- the panel owns the pad: passes through
     assert(pad.propagate == true, "D-pad not passed to the panel")
-    assert(bindings.PAD1 == nil, "our A binding shadows the panel's A")
+    assert(bindings.PAD3 == nil, "our X binding shadows the panel's X")
     Press("PADRTRIGGER")               -- into our bags
-    assert(bindings.PAD1 == "EUIBagsPadUse", "A binding not restored")
-    Press("PAD1")
-    assert(used[1] == "sell 0 1", tostring(used[1])) -- UseContainerItem, not propagated
+    assert(bindings.PAD3 == "EUIBagsPadUse", "X binding not restored")
+    Press("PAD3")
+    -- Merchant: UseContainerItem sells. Inbox, character window: a usable item needs the secure /use.
+    assert(used[1] == (panel == "MerchantFrame" and "sell 0 1" or "/use 0 1"), tostring(used[1]))
     Press("PAD2")                      -- B in the bags still goes to the game (it closes the panel)
     assert(pad.propagate == true and EUI_Bags:IsShown(), "B closed the panel from addon code")
     Press("PADLTRIGGER")
-    Press("PAD1")
-    assert(pad.propagate == true and #used == 1, "A not handed back to the panel")
+    Press("PAD3")
+    assert(pad.propagate == true and #used == 1, "X not handed back to the panel")
     f:Hide()
-    Press("PADRIGHT")                  -- panel gone: bags take the pad and A back
-    assert(bindings.PAD1 == "EUIBagsPadUse")
+    Press("PADRIGHT")                  -- panel gone: bags take the pad and X back
+    assert(bindings.PAD3 == "EUIBagsPadUse")
     _G[panel] = nil
 end)
 end
+
+Test("send mail: X attaches; character window: X equips gear", function()
+    local f, send = CreateFrame("Frame", "MailFrame"), CreateFrame("Frame", "SendMailFrame")
+    EUI_Bags:Hide(); EUI_Bags:Show()
+    Press("PADRTRIGGER"); Press("PAD3")
+    assert(used[1] == "sell 0 1", tostring(used[1]))
+    MailFrame, SendMailFrame = nil, nil
+    CreateFrame("Frame", "CharacterFrame")
+    Press("PADRTRIGGER"); Press("PADDRIGHT"); Press("PAD3")
+    assert(used[2] == "sell 0 2", tostring(used[2]))
+    CharacterFrame = nil
+end)
+
+Test("actions: the bar names what the buttons do to the focused item", function()
+    local function Bar()
+        pad.scripts.OnUpdate(pad, 1)
+        for _, f in ipairs(frames) do
+            if f.text and f.text:find("<PAD2>", 1, true) and f:IsVisible() then return f.text end
+        end
+    end
+    local function Is(want) local got = Bar(); assert(got == want, tostring(got)) end
+    Is("<PAD1> select   <PAD3> use   <PAD4> Mehr   <PAD2> close")
+    -- With icons for the connected controller the bar uses them, not the numbered buttons.
+    InputIconTextureSetUtility = { GetNormalActiveInputIconButtonTexture = function(k) return "xbox-" .. k end }
+    CreateAtlasMarkup = function(a) return "<" .. a:gsub("xbox%-PAD3", "X"):gsub("xbox%-", "") .. ">" end
+    Is("<PAD1> select   <X> use   <PAD4> Mehr   <PAD2> close")
+    InputIconTextureSetUtility = nil
+    Press("PADDRIGHT")
+    Is("<PAD1> select   <PAD3> equip   <PAD4> Mehr   <PAD2> close")
+    Press("PADDRIGHT")
+    Is("<PAD1> select   <PAD4> Mehr   <PAD2> close")
+    slots[0][3].loot = true
+    Is("<PAD1> select   <PAD3> open   <PAD4> Mehr   <PAD2> close")
+    Press("PAD1")
+    Is("<PAD1> select   <PAD2> back")
+    Press("PAD2")
+    CreateFrame("Frame", "MerchantFrame")
+    EUI_Bags:Hide(); EUI_Bags:Show()
+    Is(nil)                            -- the merchant has the pad
+    Press("PADRTRIGGER")
+    Is("<PAD1> select   <PAD3> sell   <PAD4> Mehr   <PAD2> close")
+    MerchantFrame = nil
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    Is(nil)
+end)
 
 Test("hint: shows which trigger switches, only while a panel is open", function()
     local function Hint()
@@ -333,15 +418,47 @@ Test("hint: shows which trigger switches, only while a panel is open", function(
     assert(Hint() == nil, "hint left after the panel closed")
 end)
 
-Test("auction house: A on a bag item puts it on the cursor and hands the pad back", function()
+Test("focus glow: on the window that has the pad, never on both", function()
+    local f = CreateFrame("Frame", "MerchantFrame")
+    f.FrameGlow = CreateFrame("Frame"); f.FrameGlow.alpha = 0.8
+    f.TabIndicators = CreateFrame("Frame", nil, f)
+    local legend = CreateFrame("Frame", nil, CreateFrame("Frame", nil, f)) -- on a page of the window
+    legend.promptContainerFrame = CreateFrame("Frame", nil, legend)
+    SmartNavigation = { Pointer = CreateFrame("Frame") }
+    GamepadMode = { FrameControlsManager = { focusedFrame = f } }
+    local glow
+    for _, fr in ipairs(frames) do if fr.texture and fr.parent == pad then glow = fr end end
+    local function Is(bags, why)
+        pad.scripts.OnUpdate(pad, 0.01) -- at once, not at the next poll
+        assert(glow:IsVisible() == bags and f.FrameGlow.alpha == (bags and 0 or 0.8)
+            and SmartNavigation.Pointer:GetAlpha() == (bags and 0 or 1)
+            and legend:GetAlpha() == (bags and 0 or 1) and f.TabIndicators:GetAlpha() == (bags and 0 or 1), why)
+    end
+    EUI_Bags:Hide(); EUI_Bags:Show()
+    Is(false, "merchant has the pad")
+    Press("PADRTRIGGER"); Is(true, "bags have the pad")
+    Press("PADLTRIGGER"); Is(false, "back at the merchant")
+    Press("PADRTRIGGER"); Is(true, "bags again")
+    EUI_Bags:Hide()
+    assert(f.FrameGlow.alpha == 0.8 and SmartNavigation.Pointer:GetAlpha() == 1 and legend:GetAlpha() == 1, "left transparent after the bags closed")
+    EUI_Bags:Show(); Press("PADRTRIGGER"); Is(true, "reopened")
+    Fire("PLAYER_REGEN_DISABLED"); combat = true
+    pad.scripts.OnUpdate(pad, 1)
+    assert(f.FrameGlow.alpha == 0.8 and not glow:IsVisible(), "still transparent in combat")
+    MerchantFrame, SmartNavigation, GamepadMode = nil, nil, nil
+end)
+
+for _, key in ipairs({ "PAD1", "PAD3" }) do
+Test("auction house: " .. key .. " on a bag item puts it on the cursor and hands the pad back", function()
     local f = CreateFrame("Frame", "AuctionHouseFrame")
     EUI_Bags:Hide(); EUI_Bags:Show()
     Press("PADRTRIGGER")
-    Press("PAD1")
+    Press(key)
     assert(cursor and cursor.bag == 0 and cursor.slot == 1, "item not on the cursor")
     assert(#used == 0, "item used instead")
-    assert(bindings.PAD1 == nil, "our A binding still shadows the auction house")
+    assert(bindings.PAD3 == nil, "our X binding still shadows the auction house")
     Press("PAD1")                      -- next A goes to the game (drops on its sell slot)
     assert(pad.propagate == true)
     f:Hide(); AuctionHouseFrame = nil
 end)
+end

@@ -17,21 +17,25 @@ disabling this addon restores the stock behaviour.
 |---|---|
 | Bag button | Open / close the bags |
 | D-pad | Move between item slots, the sidebar and header buttons |
-| A | Use / equip / sell the item, or press the focused button |
-| X | Pick up / put down the item (move, swap) |
+| A | Pick up / put down the item (move, swap), or press the focused button |
+| X | What fits the item: sell, attach to mail, equip, use, read or open |
 | Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
-| B | Close the menu, then the bags |
+| B | Put the held item back, else close the menu, then the bags |
 | L2 / R2 (merchant, mailbox, auction house, character window) | Hand the pad to the game's own navigation / back to the bags |
 
-At a merchant or mailbox the game's own navigation drives that window as soon
-as it opens (buying stacks, pages, tabs, letters, attachments). R2 takes the pad
-to the bags, where A sells the item (merchant), attaches it (Send Mail tab) or
-equips it (character window).
-B always closes the window the game's way.
-A hint above the bags shows which trigger switches.
+A, X and B do the same as on the game's own bags. A bar under the bags names
+what the buttons do to the focused item.
 
-At the auction house A on a bag item picks it up and hands the pad back to the
-game; A on the sell slot then drops it there.
+At a merchant, mailbox, auction house or character window the game's own
+navigation drives that window as soon as it opens (buying stacks, pages, tabs,
+letters, attachments). R2 takes the pad to the bags, where X sells the item
+(merchant), attaches it (Send Mail tab) or equips it (character window).
+B closes the window the game's way.
+
+At the auction house A or X on a bag item picks it up and hands the pad back to
+the game; A on the sell slot then drops it there.
+
+A hint above the bags shows which trigger switches.
 
 All other buttons keep working as usual. Confirmation popups go back to
 Blizzard's own gamepad navigation.
@@ -58,7 +62,7 @@ Blizzard's own gamepad navigation.
   bags module. Every other EllesmereUI module gets the real answer.
 - Under the Gamepad style, `WorldFrame` receives pad buttons before key bindings
   run. So a gamepad-enabled frame is shown together with the bag window and
-  takes the D-pad, X, Y and B. A on an item falls through to a secure override
+  takes the D-pad, A, Y and B. X on an item falls through to a secure override
   binding (`/use bag slot`).
 
 ## Translations

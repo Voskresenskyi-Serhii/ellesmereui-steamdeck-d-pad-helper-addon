@@ -4,6 +4,8 @@ local _, ns = ...
 
 local T = {
     enUS = {
+        ATTACH = "Attach",
+        MORE = "More",
         HINT_BAGS = "Bags",
         HINT_WINDOW = "Back to the window",
         PIN = "Pin / Unpin",
@@ -12,6 +14,8 @@ local T = {
         LOAD_ORDER = "Loaded after EllesmereUIBags, the bags may not open with the Gamepad style.",
     },
     deDE = {
+        ATTACH = "Anhängen",
+        MORE = "Mehr",
         HINT_BAGS = "Taschen",
         HINT_WINDOW = "Zurück zum Fenster",
         PIN = "Anpinnen / Loslösen",
@@ -20,6 +24,8 @@ local T = {
         LOAD_ORDER = "Nach EllesmereUIBags geladen, die Taschen öffnen sich im Gamepad-Stil eventuell nicht.",
     },
     frFR = {
+        ATTACH = "Joindre",
+        MORE = "Plus",
         HINT_BAGS = "Sacs",
         HINT_WINDOW = "Retour à la fenêtre",
         PIN = "Épingler / Désépingler",
@@ -28,6 +34,8 @@ local T = {
         LOAD_ORDER = "Chargé après EllesmereUIBags, les sacs peuvent ne pas s'ouvrir avec le style manette.",
     },
     esES = {
+        ATTACH = "Adjuntar",
+        MORE = "Más",
         HINT_BAGS = "Bolsas",
         HINT_WINDOW = "Volver a la ventana",
         PIN = "Fijar / Desfijar",
@@ -36,6 +44,8 @@ local T = {
         LOAD_ORDER = "Cargado después de EllesmereUIBags, puede que las bolsas no se abran con el estilo de mando.",
     },
     itIT = {
+        ATTACH = "Allega",
+        MORE = "Altro",
         HINT_BAGS = "Borse",
         HINT_WINDOW = "Torna alla finestra",
         PIN = "Fissa / Rimuovi",
@@ -44,6 +54,8 @@ local T = {
         LOAD_ORDER = "Caricato dopo EllesmereUIBags, le borse potrebbero non aprirsi con lo stile gamepad.",
     },
     ptBR = {
+        ATTACH = "Anexar",
+        MORE = "Mais",
         HINT_BAGS = "Bolsas",
         HINT_WINDOW = "Voltar à janela",
         PIN = "Fixar / Desafixar",
@@ -52,6 +64,8 @@ local T = {
         LOAD_ORDER = "Carregado depois do EllesmereUIBags, as bolsas podem não abrir com o estilo de controle.",
     },
     ruRU = {
+        ATTACH = "Прикрепить",
+        MORE = "Ещё",
         HINT_BAGS = "Сумки",
         HINT_WINDOW = "Назад к окну",
         PIN = "Закрепить / Открепить",
@@ -60,6 +74,8 @@ local T = {
         LOAD_ORDER = "Загружен после EllesmereUIBags, сумки могут не открыться в режиме геймпада.",
     },
     koKR = {
+        ATTACH = "첨부",
+        MORE = "더 보기",
         HINT_BAGS = "가방",
         HINT_WINDOW = "창으로 돌아가기",
         PIN = "고정 / 고정 해제",
@@ -68,6 +84,8 @@ local T = {
         LOAD_ORDER = "EllesmereUIBags보다 늦게 로드되어 게임패드 모드에서 가방이 열리지 않을 수 있습니다.",
     },
     zhCN = {
+        ATTACH = "附加",
+        MORE = "更多",
         HINT_BAGS = "背包",
         HINT_WINDOW = "返回窗口",
         PIN = "固定 / 取消固定",
@@ -76,6 +94,8 @@ local T = {
         LOAD_ORDER = "加载晚于 EllesmereUIBags，手柄模式下背包可能无法打开。",
     },
     zhTW = {
+        ATTACH = "附加",
+        MORE = "更多",
         HINT_BAGS = "背包",
         HINT_WINDOW = "返回視窗",
         PIN = "釘選 / 取消釘選",
