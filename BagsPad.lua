@@ -380,8 +380,9 @@ end
 
 local function CreateGlow()
     glow = CreateFrame("Frame", nil, pad)
-    glow:SetPoint("TOPLEFT", pad, -10, 14)
-    glow:SetPoint("BOTTOMRIGHT", pad, 14, -14)
+    -- Measured on a Deck screenshot: the glow line touches the bag window's flat border.
+    glow:SetPoint("TOPLEFT", pad, -14, 11)
+    glow:SetPoint("BOTTOMRIGHT", pad, 13, -11)
     glow.texture = glow:CreateTexture(nil, "BACKGROUND")
     glow.texture:SetScale(0.5)
     glow.texture:SetAllPoints()
