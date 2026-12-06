@@ -14,14 +14,15 @@ disabling this addon restores the stock behaviour.
 ## Controls (while the bags are open)
 
 | Button | Action |
-|---|---|
+| --- | --- |
 | Bag button | Open / close the bags |
 | D-pad | Move between item slots, the sidebar and header buttons |
 | A | Pick up / put down the item (move, swap), or press the focused button |
-| X | What fits the item: sell, attach to mail, equip, use, read or open |
+| X | What fits the item: sell, attach to mail, move to / from the bank, equip, use, read or open |
 | Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
 | B | Put the held item back, else close the menu, then the bags |
-| L2 / R2 (merchant, mailbox, auction house, character window) | Hand the pad to the game's own navigation / back to the bags |
+| L2 / R2 (merchant, mailbox, auction house, character window, quest window) | Hand the pad to the game's own navigation / back to the bags |
+| L2 / R2 (bank) | Cursor to the bank window / back to the bags |
 
 A, X and B do the same as on the game's own bags. A bar under the bags names
 what the buttons do to the focused item.
@@ -35,14 +36,20 @@ B closes the window the game's way.
 At the auction house A or X on a bag item picks it up and hands the pad back to
 the game; A on the sell slot then drops it there.
 
+A quest window that opens over the bags (a quest started by an item) gets A and B
+at once; the bags get them back when it closes.
+
+At the bank L2 takes the cursor to EllesmereUI's bank window and R2 back to the
+bags. X moves the focused item between the bags and the bank tab shown.
+
 A hint above the bags shows which trigger switches.
 
 All other buttons keep working as usual. Confirmation popups go back to
 Blizzard's own gamepad navigation.
 
 | Sidebar categories | Item navigation | Move item, item menu |
-|---|---|---|
-| ![](media/sidebar.gif) | ![](media/navigate.gif) | ![](media/move-and-menu.gif) |
+| --- | --- | --- |
+| ![Sidebar categories](media/sidebar.gif) | ![Item navigation](media/navigate.gif) | ![Moving an item and the item menu](media/move-and-menu.gif) |
 
 ## Requirements
 

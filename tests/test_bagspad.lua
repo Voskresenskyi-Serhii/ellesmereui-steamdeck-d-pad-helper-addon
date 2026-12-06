@@ -18,13 +18,16 @@ C_Container = {
         return it and { itemID = it.id, quality = it.quality, isLocked = it.locked, hasLoot = it.loot } or nil
     end,
     PickupContainerItem = function(b, s) if Item(b, s) then cursor = { bag = b, slot = s } end end,
-    UseContainerItem = function(b, s) used[#used + 1] = ("sell %d %d"):format(b, s) end,
+    UseContainerItem = function(b, s, _, bankType)
+        used[#used + 1] = ("sell %d %d"):format(b, s) .. (bankType and " bank" .. bankType or "")
+    end,
 }
 ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { bag = b, slot = s } end }
 C_Item = {
     DoesItemExist = function(loc) return Item(loc.bag, loc.slot) ~= nil end,
     GetItemGUID = function(loc) return Item(loc.bag, loc.slot).guid end,
     GetItemNameByID = function(id) return "Item" .. id end,
+    CanBeRefunded = function(loc) return Item(loc.bag, loc.slot).refundable end,
     IsEquippableItem = function(id) return id == 11 end,
     IsUsableItem = function(id) return id == 10 end,
 }
@@ -36,7 +39,7 @@ DeleteCursorItem = function()
     slots[cursor.bag][cursor.slot] = nil
     cursor = nil
 end
-Enum = { ItemQuality = { Uncommon = 2 } }
+Enum = { ItemQuality = { Uncommon = 2 }, BagIndex = { ReagentBag = 5 }, BankType = { Character = 0, Account = 2 } }
 
 ---------------------------------------------------------------------------
 -- Frames
@@ -76,6 +79,7 @@ function F:GetWidth() return 30 end
 function F:GetName() return self.name end
 function F:GetEffectiveScale() return 1 end
 function F:GetCenter() return self.x, self.y end
+function F:SetPoint(_, rel) self.anchor = rel end
 function F:EnableGamePadButton(on) NoCombat("EnableGamePadButton"); self.padOn = on end
 function F:SetPropagateKeyboardInput(on) NoCombat("SetPropagateKeyboardInput"); self.propagate = on end
 function F:CreateFontString() return CreateFrame("FontString", nil, self) end
@@ -101,9 +105,10 @@ UIParent = CreateFrame("Frame")
 EllesmereUI = { PadGamepadUI = function() return true end }
 -- Blizzard's global strings as a German client has them
 DELETE, NO, CANCEL = "Löschen", "Nein", "Abbrechen"
+BANK = "Bank"
 ACTION_LABEL_SELECT, FRAME_ACTION_BACK, FRAME_ACTION_CLOSE = "select", "back", "close"
 CONTEXT_ACTION_LABEL_SELL, CONTEXT_ACTION_LABEL_READ, CONTEXT_ACTION_LABEL_OPEN = "sell", "read", "open"
-CONTEXT_ACTION_LABEL_EQUIP, CONTEXT_ACTION_LABEL_USE = "equip", "use"
+CONTEXT_ACTION_LABEL_EQUIP, CONTEXT_ACTION_LABEL_USE, CONTEXT_ACTION_LABEL_MOVE = "equip", "use", "move"
 function GetLocale() return "deDE" end
 C_CVar = { GetCVar = function(k) return k == "GamepadFocusStateOpacity" and "0.8" or "1" end }
 unpack = unpack or table.unpack -- the game's Lua 5.1 has it as a global
@@ -133,7 +138,10 @@ local function Fire(event)
         if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event) end
     end
 end
+-- Log in as after a /reload mid-fight: no protected call until combat ends.
+combat = true
 Fire("PLAYER_LOGIN")
+combat = false; Fire("PLAYER_REGEN_ENABLED")
 
 local pad
 for _, f in ipairs(frames) do if f.scripts.OnGamePadButtonDown then pad = f end end
@@ -374,6 +382,63 @@ Test(panel .. ": game nav first, R2 to bags (X acts), L2 back", function()
     _G[panel] = nil
 end)
 end
+
+Test("quest from an item: the quest window takes A at once, the bags get it back", function()
+    local f = CreateFrame("Frame", "QuestFrame") -- opens while the bags are open
+    Press("PAD1")
+    assert(pad.propagate == true and cursor == nil, "A picked up an item instead of accepting the quest")
+    assert(bindings.PAD3 == nil, "our X binding shadows the quest window")
+    Press("PAD2")
+    assert(pad.propagate == true and EUI_Bags:IsShown(), "B closed the bags instead of the quest window")
+    f:Hide(); QuestFrame = nil
+    Press("PAD1")                      -- quest accepted: A picks up again
+    assert(cursor and cursor.slot == 1, "bags did not get the pad back")
+    assert(bindings.PAD3 == "EUIBagsPadUse", "X binding not restored")
+end)
+
+Test("bank: L2 / R2 switch with the bags, X moves items both ways", function()
+    local bank = CreateFrame("Frame", "EUI_BankFrame")
+    local b = CreateFrame("Button", nil, CreateFrame("Frame", nil, bank))
+    b.x, b.y = 40, 50                  -- under bag slot 1
+    b.GetBagID = function() return 6 end
+    b.GetID = function() return 1 end
+    slots[6] = { { id = 13, guid = "D", quality = 1 } }
+    Press("PAD3")                      -- bag item into the bank tab shown
+    assert(used[1] == "sell 0 1 bank0", tostring(used[1]))
+    Addon_GetBankType = function() return 2 end -- warband tab
+    Press("PAD3")
+    assert(used[2] == "sell 0 1 bank2", tostring(used[2]))
+    slots[0][1].refundable = true      -- warband bank asks to confirm: not from the pad
+    Press("PAD3")
+    assert(#used == 2, "refundable item deposited without the game's confirm")
+    local glow, hint
+    for _, fr in ipairs(frames) do if fr.texture and fr.parent == pad then glow = fr end end
+    local function Hint()
+        pad.scripts.OnUpdate(pad, 1)
+        for _, f in ipairs(frames) do
+            if f.text and f.text:find("TRIGGER") and f:IsVisible() then return f.text end
+        end
+    end
+    assert(Hint() == "<PADLTRIGGER> Bank", tostring(Hint()))
+    assert(glow.anchor == EUI_Bags, "glow not on the bags")
+    Press("PADDDOWN")                  -- the D-pad stays in the bags
+    Press("PAD3")
+    assert(used[3] == nil, "D-pad left the bags")
+    Press("PADLTRIGGER")               -- into the bank window
+    assert(Hint() == "<PADRTRIGGER> Taschen", tostring(Hint()))
+    assert(glow.anchor == bank, "glow not on the bank")
+    Press("PAD3")                      -- bank item back to the bags
+    assert(used[3] == "sell 6 1", tostring(used[3]))
+    Press("PAD1")
+    assert(cursor and cursor.bag == 6, "A did not pick up the bank item")
+    Press("PADRTRIGGER")               -- back to the bags
+    Press("PAD1")
+    assert(cursor and cursor.bag == 0, "R2 did not bring the D-pad back to the bags")
+    Press("PADLTRIGGER")
+    bank:Hide()                        -- bank closed while the D-pad was in it
+    assert(Hint() == nil and glow.anchor == EUI_Bags, "hint or glow left on the closed bank")
+    EUI_BankFrame, Addon_GetBankType = nil, nil
+end)
 
 Test("send mail: X attaches; character window: X equips gear", function()
     local f, send = CreateFrame("Frame", "MailFrame"), CreateFrame("Frame", "SendMailFrame")

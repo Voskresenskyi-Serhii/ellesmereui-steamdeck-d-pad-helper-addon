@@ -32,6 +32,7 @@ hl:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
 hl:SetBackdropBorderColor(1, 0.82, 0, 1)
 hl:Hide()
 
+local function Visible(name) return _G[name] and _G[name]:IsVisible() end
 local function IsItem(b) return b.GetBagID and b:GetBagID() ~= nil end
 
 local function Collect(f, out)
@@ -47,10 +48,17 @@ local function Collect(f, out)
     return out
 end
 
+-- The window the D-pad moves in: the bags, or Ellesmere's bank, a window of its own
+-- left of them. L2 / R2 switch, as between a merchant and the bags.
+local BAGS, BANK_WIN = "EUI_Bags", "EUI_BankFrame"
+local WINDOWS = { [BAGS] = { "EUI_Bags", "EUI_BagsWindow" }, [BANK_WIN] = { BANK_WIN } }
+local side = BAGS
 local function Targets()
+    if not Visible(side) then side = BAGS end
     local out = {}
-    if EUI_Bags and EUI_Bags:IsVisible() then Collect(EUI_Bags, out) end
-    if EUI_BagsWindow and EUI_BagsWindow:IsVisible() then Collect(EUI_BagsWindow, out) end
+    for _, name in ipairs(WINDOWS[side]) do
+        if Visible(name) then Collect(_G[name], out) end
+    end
     return out
 end
 
@@ -227,12 +235,11 @@ local MENU = {
     PADDLEFT = NOOP, PADDRIGHT = NOOP, PAD3 = NOOP, PAD4 = NOOP,
 }
 
--- Merchant / mailbox / auction house / character: the game's own pad nav drives the panel (buy,
--- pages, tabs, letters, auctions). Running any of that panel's code from here taints the gamepad frame
+-- Merchant / mailbox / auction house / character / quest: the game's own pad nav drives the panel
+-- (buy, pages, tabs, letters, auctions, accept a quest). Running any of that panel's code from here taints the gamepad frame
 -- manager, and the client then blocks SetPreferredGamepadInteractTarget() when the
 -- panel closes. So the pad only lends it the buttons: L2 = panel (game), R2 = bags.
-local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "CharacterFrame" }
-local function Visible(name) return _G[name] and _G[name]:IsVisible() end
+local PANELS = { "MerchantFrame", "MailFrame", "AuctionHouseFrame", "CharacterFrame", "QuestFrame" }
 local function PanelOpen()
     for _, name in ipairs(PANELS) do
         if Visible(name) then return true end
@@ -261,6 +268,18 @@ local function ToAuction()
     SetNative(true)
 end
 
+-- A panel can open while the bags already are (a quest from an item): it gets the pad
+-- at once, and the bags get it back when it closes.
+local wasPanel = false
+local function SyncPanel()
+    local panel = PanelOpen() or false
+    if panel == wasPanel then return end
+    wasPanel = panel
+    if panel then return SetNative(true) end
+    SetNative(false)
+    Focus(FirstItem(Targets()))
+end
+
 local function FocusedItem()
     if cur and cur:IsVisible() and IsItem(cur) then
         return C_Container.GetContainerItemInfo(cur:GetBagID(), cur:GetID())
@@ -274,6 +293,20 @@ local function Press() -- A
     C_Container.PickupContainerItem(cur:GetBagID(), cur:GetID())
 end
 
+-- Bank: X moves the item between the bags and the bank tab shown, as a right-click does.
+-- From the bags the game needs the bank type, or it just uses the item. Ellesmere hides
+-- Blizzard's bank window and tells which tab is shown through Addon_GetBankType().
+local function BankMove()
+    local bag, slot = cur:GetBagID(), cur:GetID()
+    if bag > Enum.BagIndex.ReagentBag then return C_Container.UseContainerItem(bag, slot) end -- bank to bags
+    local bankType = Addon_GetBankType and Addon_GetBankType() or Enum.BankType.Character
+    -- ponytail: the warband bank asks to confirm a refundable item; that stays Blizzard's (mouse).
+    if bankType == Enum.BankType.Account and C_Item.CanBeRefunded(ItemLocation:CreateFromBagAndSlot(bag, slot)) then
+        return
+    end
+    C_Container.UseContainerItem(bag, slot, nil, bankType, false)
+end
+
 -- X on the focused item: its label, and the function when the addon may do it itself.
 -- No function = the secure /use binding does it: only that may use an item.
 local function ItemAction(info)
@@ -281,6 +314,7 @@ local function ItemAction(info)
     if Visible("MerchantFrame") then return CONTEXT_ACTION_LABEL_SELL, Use end
     if Visible("AuctionHouseFrame") then return CONTEXT_ACTION_LABEL_SELL, ToAuction end
     if Visible("SendMailFrame") then return L.ATTACH, Use end
+    if Visible("EUI_BankFrame") then return CONTEXT_ACTION_LABEL_MOVE, BankMove end
     if info.isReadable then return CONTEXT_ACTION_LABEL_READ end
     if info.hasLoot then return CONTEXT_ACTION_LABEL_OPEN end
     if C_Item.IsEquippableItem(info.itemID) then
@@ -292,12 +326,19 @@ end
 local function Handler(button)
     if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
     if menu:IsShown() then return MENU[button] end
-    if native and not PanelOpen() then SetNative(false) end
+    SyncPanel()
     if PanelOpen() and button == "PADLTRIGGER" then return function() SetNative(true) end end
     if PanelOpen() and button == "PADRTRIGGER" then
         return function() SetNative(false); Focus(FirstItem(Targets())) end
     end
     if native then return nil end
+    if Visible(BANK_WIN) and (button == "PADLTRIGGER" or button == "PADRTRIGGER") then
+        return function()
+            side = button == "PADLTRIGGER" and BANK_WIN or BAGS
+            nextPoll = 0
+            Focus(FirstItem(Targets()))
+        end
+    end
     if button == "PAD1" then return Press end
     if button == "PAD2" then
         if CursorHasItem() then return ClearCursor end
@@ -333,7 +374,8 @@ local function OnShow()
     PadEnable(true)
     C_Timer.After(0.1, function()
         if InCombatLockdown() or not EUI_Bags:IsVisible() then return end
-        if PanelOpen() then return SetNative(true) end -- the panel first, like the game's own UI
+        wasPanel = PanelOpen() or false
+        if wasPanel then return SetNative(true) end -- the panel first, like the game's own UI
         Focus(cur and cur:IsVisible() and cur or FirstItem(Targets())) -- also re-arms X for that slot
     end)
 end
@@ -368,6 +410,12 @@ local function ShowFocus(bags)
         for f, alpha in pairs(dimmed) do f:SetAlpha(alpha); dimmed[f] = nil end
         return
     end
+    -- On the window the D-pad is in. Measured on a Deck screenshot: the glow line touches
+    -- the bag window's flat border.
+    local win = _G[Visible(side) and side or BAGS]
+    glow:ClearAllPoints()
+    glow:SetPoint("TOPLEFT", win, -14, 11)
+    glow:SetPoint("BOTTOMRIGHT", win, 13, -11)
     glow.texture:SetVertexColor(unpack(GLOW_COLOR[tonumber(C_CVar.GetCVar("GamepadFocusStateColor"))] or GLOW_COLOR[1]))
     glow:SetAlpha(tonumber(C_CVar.GetCVar("GamepadFocusStateOpacity")) or 1)
     Dim(SmartNavigation and SmartNavigation.Pointer)
@@ -380,9 +428,6 @@ end
 
 local function CreateGlow()
     glow = CreateFrame("Frame", nil, pad)
-    -- Measured on a Deck screenshot: the glow line touches the bag window's flat border.
-    glow:SetPoint("TOPLEFT", pad, -14, 11)
-    glow:SetPoint("BOTTOMRIGHT", pad, 13, -11)
     glow.texture = glow:CreateTexture(nil, "BACKGROUND")
     glow.texture:SetScale(0.5)
     glow.texture:SetAllPoints()
@@ -447,10 +492,17 @@ local function CreateHints()
         nextPoll = nextPoll - elapsed
         if nextPoll > 0 then return end
         nextPoll = 0.2
-        local fight, panel = InCombatLockdown(), PanelOpen()
+        local fight = InCombatLockdown()
+        if not fight then SyncPanel() end
+        local panel = PanelOpen()
         local inPanel = native and panel
-        setSwitch(panel and not fight and (inPanel and Icon("PADRTRIGGER") .. " " .. L.HINT_BAGS
-            or Icon("PADLTRIGGER") .. " " .. L.HINT_WINDOW) or nil)
+        local hint
+        if panel then
+            hint = inPanel and Icon("PADRTRIGGER") .. " " .. L.HINT_BAGS or Icon("PADLTRIGGER") .. " " .. L.HINT_WINDOW
+        elseif Visible(BANK_WIN) then
+            hint = side == BANK_WIN and Icon("PADRTRIGGER") .. " " .. L.HINT_BAGS or Icon("PADLTRIGGER") .. " " .. BANK
+        end
+        setSwitch(not fight and hint or nil)
         local popup = StaticPopup1 and StaticPopup1:IsShown()
         ShowFocus(not (fight or inPanel or popup))
         setActions(not (fight or inPanel or menu:IsShown()) and ActionText() or nil)
@@ -469,7 +521,8 @@ local function HookPadFrame()
     end)
     CreateGlow()
     CreateHints()
-    PadEnable(EUI_Bags:IsVisible())
+    -- /reload in combat logs in under lockdown: PLAYER_REGEN_ENABLED takes the pad later.
+    if not InCombatLockdown() then PadEnable(EUI_Bags:IsVisible()) end
 end
 
 owner:RegisterEvent("PLAYER_LOGIN")
