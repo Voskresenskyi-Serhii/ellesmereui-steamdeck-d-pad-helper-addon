@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.5
 
 - **Bank:** the pad now drives EllesmereUI's bank window too. L2 takes the cursor to the bank, R2 back to the bags, and
   the focus glow follows. X moves the focused item between the bags and the bank tab shown; A picks it up and puts it
