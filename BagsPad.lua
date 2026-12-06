@@ -130,6 +130,8 @@ menu:SetBackdropBorderColor(1, 0.82, 0, 1)
 menu:Hide()
 menu.rows = {}
 local menuSel, menuItems, menuBtn = 1, {}, nil
+local bindItem -- itemID waiting for an action bar button
+menu:SetScript("OnHide", function() bindItem = nil end)
 
 local function MenuPaint()
     for i, fs in ipairs(menu.rows) do
@@ -181,6 +183,27 @@ end
 -- Blizzard asks to type DELETE for Rare and better; that stays Blizzard's job.
 local DELETE_MAX_QUALITY = Enum.ItemQuality.Uncommon
 
+-- Bind to the action bar without Blizzard's editor: its EnterBindingMode is blocked when an
+-- addon starts it (tried). The player holds LT / RT (they go to the game, which shows that
+-- bar) and presses the button; the slot is that button on the game's active bar.
+local function BindTo(button)
+    if button == "PAD2" then return function() menu:Hide() end end
+    local page = GamepadMainActionBarFrame and GamepadMainActionBarFrame.PageUnit
+    for i = 1, 8 do
+        if GetBindingKey("GAMEPADACTIONBUTTON" .. i, 1) == button then
+            return function()
+                local bar = page and page:GetActiveBar()
+                local btn = bar and bar:GetActionButtonByIndex(i)
+                if not btn or InCombatLockdown() then return end
+                local itemID = bindItem
+                if GamepadActionBarBindingUtil.AssignActionToGamepadStandardSlot(btn:GetID(), C_Item.PickupItem, itemID) then
+                    menu:Hide()
+                end
+            end
+        end
+    end
+end
+
 local function ItemMenu()
     if not (cur and IsItem(cur)) then return end
     menuBtn = cur
@@ -199,7 +222,19 @@ local function ItemMenu()
             return true -- keep the menu open on the confirm rows
         end }
     end
-    MenuOpen({
+    local items = {}
+    if C_Item.IsUsableItem(info.itemID) and GamepadMainActionBarFrame then
+        items[1] = { text = CONTEXT_ACTION_LABEL_BIND_TO_GAMEPAD_ACTION_BAR, fn = function()
+            MenuOpen({
+                { text = GAMEPAD_EDIT_FRAME_BIND_INFO_FRAME_BIND_INSTRUCTION },
+                { text = name },
+                { text = CANCEL },
+            })
+            bindItem = info.itemID
+            return true
+        end }
+    end
+    for _, it in ipairs({
         -- EllesmereUIBags pins on the slot's OnMouseUp, which Click() does not run.
         { text = L.PIN, fn = function()
             local up = menuBtn:GetScript("OnMouseUp")
@@ -207,7 +242,8 @@ local function ItemMenu()
         end },
         delete,
         { text = CANCEL },
-    })
+    }) do items[#items + 1] = it end
+    MenuOpen(items)
 end
 
 local function MenuAccept()
@@ -325,7 +361,10 @@ end
 
 local function Handler(button)
     if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
-    if menu:IsShown() then return MENU[button] end
+    if menu:IsShown() then
+        if bindItem then return BindTo(button) end
+        return MENU[button]
+    end
     SyncPanel()
     if PanelOpen() and button == "PADLTRIGGER" then return function() SetNative(true) end end
     if PanelOpen() and button == "PADRTRIGGER" then

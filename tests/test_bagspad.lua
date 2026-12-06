@@ -266,6 +266,33 @@ Test("menu: Pin / Unpin runs the slot's middle-button OnMouseUp", function()
     assert(got == "MiddleButton", "pin handler not called")
 end)
 
+Test("bind to the action bar: the button pressed on the game's active bar gets the item", function()
+    local placed
+    local function Bar(first)
+        return { GetActionButtonByIndex = function(_, i) return { GetID = function() return first + i - 1 end } end }
+    end
+    local bars = { base = Bar(1), lt = Bar(9) }
+    local active = bars.base
+    GamepadMainActionBarFrame = { PageUnit = { GetActiveBar = function() return active end } }
+    GetBindingKey = function(b) return ({ GAMEPADACTIONBUTTON1 = "PAD1", GAMEPADACTIONBUTTON5 = "PADDUP" })[b] end
+    GamepadActionBarBindingUtil = { AssignActionToGamepadStandardSlot = function(slot, pick, id)
+        NoCombat("bind"); placed = { slot = slot, pick = pick, id = id }; return true
+    end }
+    Press("PAD4"); Press("PAD1")                -- first row: bind; now waiting for a button
+    Press("PADLTRIGGER")
+    assert(pad.propagate == true, "LT must reach the game (it switches the bar)")
+    active = bars.lt
+    Press("PADDUP")
+    assert(placed and placed.slot == 13 and placed.id == 10 and placed.pick == C_Item.PickupItem)
+    placed = nil
+    Press("PADDUP")                             -- picker closed: D-pad moves again
+    assert(not placed)
+    Press("PADDDOWN"); Press("PAD4"); Press("PAD1"); Press("PAD2") -- B cancels
+    Press("PAD1")
+    assert(not placed, "B did not cancel")
+    GamepadMainActionBarFrame, GetBindingKey, GamepadActionBarBindingUtil = nil, nil, nil
+end)
+
 Test("Rare item: greyed delete says why", function()
     slots[0][1].quality = 3
     Press("PAD4")

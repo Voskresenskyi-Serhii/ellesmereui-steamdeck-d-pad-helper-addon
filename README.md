@@ -19,7 +19,7 @@ disabling this addon restores the stock behaviour.
 | D-pad | Move between item slots, the sidebar and header buttons |
 | A | Pick up / put down the item (move, swap), or press the focused button |
 | X | What fits the item: sell, attach to mail, move to / from the bank, equip, use, read or open |
-| Y | Item menu: pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
+| Y | Item menu: bind to the action bar, pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |
 | B | Put the held item back, else close the menu, then the bags |
 | L2 / R2 (merchant, mailbox, auction house, character window, quest window) | Hand the pad to the game's own navigation / back to the bags |
 | L2 / R2 (bank) | Cursor to the bank window / back to the bags |
@@ -44,6 +44,10 @@ bags. X moves the focused item between the bags and the bank tab shown.
 
 A hint above the bags shows which trigger switches.
 
+Y → "Bind to action bar" on food, a potion or another usable item waits for a
+button: hold LT, RT or both to pick the bar, as in combat, and press the button
+the item should go to. B cancels.
+
 All other buttons keep working as usual. Confirmation popups go back to
 Blizzard's own gamepad navigation.
 
@@ -63,6 +67,9 @@ Blizzard's own gamepad navigation.
   merchant or another such window is open. Bags opened during the fight get their
   navigation when it ends.
 - The stack-split dialog has no D-pad support yet.
+- "Bind to action bar" replaces what was in that slot. Blizzard's own binding
+  window (it offers to rebind the old action) cannot be opened by an addon: the
+  game blocks it.
 
 ## How it works
 

@@ -6,6 +6,9 @@
   the focus glow follows. X moves the focused item between the bags and the bank tab shown; A picks it up and puts it
   down in either window. A refundable item still goes to the warband bank with the mouse, where the game asks to
   confirm.
+- **Bind to action bar:** Y → "Bind to action bar" on a usable item (food, potion, sleeping bag). Hold LT, RT or both
+  to pick the bar and press the button the item should go to; B cancels. What was in that slot is replaced: Blizzard's
+  own binding window, which offers to rebind the old action, is blocked when an addon opens it.
 - Fixed: a quest started by an item (the quest window opens over the bags) could not be accepted. The quest window now
   gets A and B as soon as it opens, and the bags get them back when it closes.
 - Fixed: a `/reload` during combat showed "blocked" for this addon.
