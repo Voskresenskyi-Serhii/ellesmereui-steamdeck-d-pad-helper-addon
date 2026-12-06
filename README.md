@@ -11,6 +11,15 @@ disabling this addon restores the stock behaviour.
 
 ![Opening the bags from the gamepad menu](media/open.gif)
 
+## Status
+
+The addon is still in development and testing. Bug reports, ideas and tests in
+game are very welcome: leave a comment on CurseForge or open an issue here.
+
+Some things may be inconvenient or not possible yet, for a while or for good.
+WoW limits what an addon may do under the Gamepad interface style, and
+Blizzard's own updates change it from time to time.
+
 ## Controls (while the bags are open)
 
 | Button | Action |
