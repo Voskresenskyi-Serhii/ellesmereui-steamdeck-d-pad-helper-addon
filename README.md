@@ -70,6 +70,10 @@ Blizzard's own gamepad navigation.
 - "Bind to action bar" replaces what was in that slot. Blizzard's own binding
   window (it offers to rebind the old action) cannot be opened by an addon: the
   game blocks it.
+- Items placed on the ground (sleeping bag, campfire) say "Out of range" on X
+  when nothing is targeted: under the Gamepad style the game puts the placement
+  circle under your target, from its own bags and action bars too. Target
+  yourself, then press X twice on the item.
 
 ## How it works
 
