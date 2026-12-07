@@ -25,7 +25,7 @@ Blizzard's own updates change it from time to time.
 | Button | Action |
 | --- | --- |
 | Bag button | Open / close the bags |
-| D-pad | Move between item slots, the sidebar and header buttons |
+| D-pad | Move between item slots, the sidebar and header buttons; the window scrolls to follow |
 | A | Pick up / put down the item (move, swap), or press the focused button |
 | X | What fits the item: sell, attach to mail, move to / from the bank, equip, use, read or open |
 | Y | Item menu: bind to the action bar, pin / unpin, delete (asks to confirm; Rare and better only through Blizzard's own delete) |

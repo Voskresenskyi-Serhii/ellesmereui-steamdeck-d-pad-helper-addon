@@ -79,6 +79,11 @@ function F:GetWidth() return 30 end
 function F:GetName() return self.name end
 function F:GetEffectiveScale() return 1 end
 function F:GetCenter() return self.x, self.y end
+function F:GetParent() return self.parent end
+-- A frame's own y, else its parent's: holders sit where their slots are
+function F:GetTop() local y = self.y or self.parent and self.parent:GetTop() and self.parent:GetTop() - 15
+    return y and y + 15 end
+function F:GetBottom() local t = self:GetTop(); return t and t - 30 end
 function F:SetPoint(_, rel) self.anchor = rel end
 function F:EnableGamePadButton(on) NoCombat("EnableGamePadButton"); self.padOn = on end
 function F:SetPropagateKeyboardInput(on) NoCombat("SetPropagateKeyboardInput"); self.propagate = on end
@@ -195,6 +200,24 @@ Test("A picks the item up and never uses it; B puts it back, the next B closes",
     assert(cursor == nil and EUI_Bags:IsShown(), "B must only put the item back")
     Press("PAD2")
     assert(not EUI_Bags:IsShown(), "bags not closed")
+end)
+
+Test("D-pad down past the scrolled view scrolls the grid", function()
+    -- a ScrollFrame from y 85 to 115: shows the row at y 100, not the row at y 40
+    local sf = CreateFrame("ScrollFrame", nil, EUI_Bags)
+    sf.y, sf.scroll = 100, 0
+    function sf:GetVerticalScroll() return self.scroll end
+    function sf:GetVerticalScrollRange() return 60 end
+    function sf:SetVerticalScroll(v) self.scroll = v end
+    local child = CreateFrame("Frame", nil, sf)
+    local low = CreateFrame("Button", nil, child)
+    low.x, low.y = 40, 40
+    low.GetBagID = function() return 1 end
+    low.GetID = function() return 1 end
+    function low:GetTop() return self.y + 15 + sf.scroll end -- scrolling down lifts the content
+    Press("PADDDOWN")
+    assert(sf.scroll == 60, "not scrolled to the row below: " .. sf.scroll)
+    low:Hide(); sf:Hide()
 end)
 
 Test("plain button: A presses it, X does nothing", function()

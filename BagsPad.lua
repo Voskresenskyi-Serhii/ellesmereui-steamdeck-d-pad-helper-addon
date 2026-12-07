@@ -71,7 +71,25 @@ local useBtn = CreateFrame("Button", "EUIBagsPadUse", UIParent, "SecureActionBut
 useBtn:SetAttribute("type", "macro")
 useBtn:RegisterForClicks("AnyDown") -- binding clicks fire on down and up; once is enough
 
+-- Items below or above the scrolled view are still IsVisible (only clipped): scroll
+-- the nearest ScrollFrame (item grid, category sidebar) until the button is in it.
+local function ScrollTo(btn)
+    local sf = btn:GetParent()
+    while sf and not sf:IsObjectType("ScrollFrame") do sf = sf:GetParent() end
+    if not sf then return end
+    if not (btn:GetTop() and sf:GetTop()) then return end -- not laid out yet
+    local k = btn:GetEffectiveScale() / sf:GetEffectiveScale()
+    local over = btn:GetTop() * k - sf:GetTop()            -- > 0: cut off at the top
+    local under = sf:GetBottom() - btn:GetBottom() * k     -- > 0: cut off at the bottom
+    local d = over > 0 and -over or under > 0 and under or 0
+    if d ~= 0 then
+        local range = sf:GetVerticalScrollRange() or 0
+        sf:SetVerticalScroll(math.max(0, math.min(range, sf:GetVerticalScroll() + d)))
+    end
+end
+
 local function Focus(btn)
+    if btn then ScrollTo(btn) end
     if cur and cur ~= btn and cur:GetScript("OnLeave") then pcall(cur:GetScript("OnLeave"), cur) end
     cur = btn
     if not btn then
