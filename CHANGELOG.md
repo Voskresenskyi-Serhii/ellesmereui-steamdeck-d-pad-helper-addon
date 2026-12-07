@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6
+
+- Fixed: in a bag window with a scrollbar the D-pad moved the cursor past the visible part and the items did not
+  scroll. The bags, the bank and the category sidebar now scroll to follow the cursor.
+
+![The bags scrolled down to the cursor](https://raw.githubusercontent.com/Voskresenskyi-Serhii/ellesmereui-steamdeck-d-pad-helper-addon/master/media/bag-scroll.png)
+
 ## 0.2.5
 
 - **Bank:** the pad now drives EllesmereUI's bank window too. L2 takes the cursor to the bank, R2 back to the bags, and
