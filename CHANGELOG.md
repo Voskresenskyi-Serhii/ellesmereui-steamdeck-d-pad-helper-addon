@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.7
 
 - Fixed: while the game asks to confirm equipping an item that binds, X could use the item again behind the question,
   and the bar under the bags still showed its own buttons. Now the question has all the buttons until it closes.
