@@ -302,16 +302,19 @@ end
 local owner = CreateFrame("Frame")
 local native = false
 local nextPoll = 0 -- seconds until the hints and the focus glow are refreshed
+-- X = the secure /use of the focused item (out of combat only: bindings are locked in it).
+local armed = false
+local function ArmX(on)
+    if on == armed then return end
+    armed = on
+    if on then SetOverrideBindingClick(owner, true, "PAD3", "EUIBagsPadUse") else ClearOverrideBindings(owner) end
+end
 -- The panel nav takes the face buttons through bindings, which our X override would shadow.
 local function SetNative(on)
     native = on
     nextPoll = 0
-    if on then
-        Focus(nil)
-        ClearOverrideBindings(owner)
-    else
-        SetOverrideBindingClick(owner, true, "PAD3", "EUIBagsPadUse")
-    end
+    if on then Focus(nil) end
+    ArmX(not on)
 end
 
 -- Auction house: no API puts an item in its sell slot without running the frame's
@@ -378,7 +381,10 @@ local function ItemAction(info)
 end
 
 local function Handler(button)
-    if StaticPopup1 and StaticPopup1:IsShown() then return nil end -- popups: Blizzard's pad nav
+    if StaticPopup_IsAnyDialogShown() then -- popups: Blizzard's pad nav
+        ArmX(false) -- "equip and bind?": X must not /use the item again behind the popup
+        return nil
+    end
     if menu:IsShown() then
         if bindItem then return BindTo(button) end
         return MENU[button]
@@ -419,11 +425,7 @@ local pad -- gamepad-enabled frame shown with the bags
 local function PadEnable(on)
     pad:EnableGamePadButton(on)
     pad:SetPropagateKeyboardInput(true)
-    if on then
-        SetOverrideBindingClick(owner, true, "PAD3", "EUIBagsPadUse")
-    else
-        ClearOverrideBindings(owner)
-    end
+    ArmX(on)
 end
 
 local function OnShow()
@@ -560,9 +562,11 @@ local function CreateHints()
             hint = side == BANK_WIN and Icon("PADRTRIGGER") .. " " .. L.HINT_BAGS or Icon("PADLTRIGGER") .. " " .. BANK
         end
         setSwitch(not fight and hint or nil)
-        local popup = StaticPopup1 and StaticPopup1:IsShown()
+        local popup = StaticPopup_IsAnyDialogShown()
+        if not fight then ArmX(not (native or popup)) end
         ShowFocus(not (fight or inPanel or popup))
-        setActions(not (fight or inPanel or menu:IsShown()) and ActionText() or nil)
+        -- A popup (equip and bind?) has its own A / B labels: ours would name the wrong action.
+        setActions(not (fight or inPanel or popup or menu:IsShown()) and ActionText() or nil)
     end)
 end
 

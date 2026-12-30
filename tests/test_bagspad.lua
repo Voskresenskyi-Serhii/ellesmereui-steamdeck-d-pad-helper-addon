@@ -4,6 +4,8 @@
 -- WoW would block in combat fails the test instead of passing silently.
 
 local combat = false
+local popup = false -- a StaticPopup of the game is up
+StaticPopup_IsAnyDialogShown = function() return popup end
 local function NoCombat(what) assert(not combat, what .. " called in combat (WoW blocks it)") end
 
 ---------------------------------------------------------------------------
@@ -533,6 +535,23 @@ Test("actions: the bar names what the buttons do to the focused item", function(
     MerchantFrame = nil
     Fire("PLAYER_REGEN_DISABLED"); combat = true
     Is(nil)
+end)
+
+Test("equip and bind popup: A and X are the game's, our bar hides, X works again after it", function()
+    Press("PADDRIGHT"); Press("PAD3")
+    assert(#used == 1, "X did not equip")
+    popup = true
+    Press("PAD3"); Press("PAD1")
+    assert(#used == 1, "X used the item again behind the popup")
+    assert(cursor == nil, "A on the popup picked up the item")
+    pad.scripts.OnUpdate(pad, 1)
+    for _, f in ipairs(frames) do
+        assert(not (f.text and f.text:find("<PAD2>", 1, true) and f:IsVisible()), "our bar over the popup")
+    end
+    popup = false
+    pad.scripts.OnUpdate(pad, 1)
+    Press("PAD3")
+    assert(#used == 2, "X stayed off after the popup")
 end)
 
 Test("hint: shows which trigger switches, only while a panel is open", function()
